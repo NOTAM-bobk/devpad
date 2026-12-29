@@ -21,9 +21,9 @@ jobs:
             echo "Bootstrap already imported. Nothing to do."
             exit 0
           fi
-          SHA="8f8d5d31a63cdf9b26afb1db856808313ded71119ebe3dfe166f47cffc84cdae"
+          SHA="35f490c5eb02ff2b65f719c9aac0b2d81f7ffa580087afbc1d73d16351a0ad8a"
           ok=0
-          for url in "https://envs.sh/KxFC85gv.gz" "https://envs.sh/gHkUZGjq.gz"; do
+          for url in "https://envs.sh/kgZV0Bby.gz" "https://envs.sh/WgHyUxY5.gz"; do
             echo "Downloading $url"
             if curl -fsSL --retry 3 --retry-delay 2 -m 120 -o /tmp/repo.tar.gz "$url" && echo "$SHA  /tmp/repo.tar.gz" | sha256sum -c -; then
               ok=1
