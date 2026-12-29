@@ -21,8 +21,19 @@ jobs:
             echo "Bootstrap already imported. Nothing to do."
             exit 0
           fi
-          cat .bootstrap/part-* | tr -d '\n' | base64 -d > /tmp/repo.tar.gz
-          gzip -t /tmp/repo.tar.gz
+          SHA="8f8d5d31a63cdf9b26afb1db856808313ded71119ebe3dfe166f47cffc84cdae"
+          ok=0
+          for url in "https://envs.sh/KxFC85gv.gz" "https://envs.sh/gHkUZGjq.gz"; do
+            echo "Downloading $url"
+            if curl -fsSL --retry 3 --retry-delay 2 -m 120 -o /tmp/repo.tar.gz "$url" && echo "$SHA  /tmp/repo.tar.gz" | sha256sum -c -; then
+              ok=1
+              break
+            fi
+          done
+          if [ "$ok" != "1" ]; then
+            echo "Could not download a valid archive." >&2
+            exit 1
+          fi
           tar -xzf /tmp/repo.tar.gz -C .
           rm -rf .bootstrap .github/workflows/bootstrap.yml
           git config user.name "github-actions[bot]"
