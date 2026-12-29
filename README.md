@@ -7,7 +7,7 @@
 
 DevPad keeps everything you need while building a side project in one workspace: a quick-capture inbox, a versioned prompt library, a Kanban board with a milestone timeline, a feature idea backlog, nested checklists, and project files. Capture a thought in one second. Turn it into an idea, prompt, card, or task in one click. Export the whole project as Markdown, JSON, or an AI-ready brief.
 
-It runs as a single Cloudflare Worker with D1 and R2. One command deploys it to your own Cloudflare account. No servers to manage. No accounts for your users in V1.
+It runs as a single Cloudflare Worker with D1. One command deploys it to your own Cloudflare account. No servers to manage. No extra services to enable. No accounts for your users in V1.
 
 > Built from the DevPad product requirements document (PRD) for a solo-first project tracker. See [Decisions from the PRD](#decisions-from-the-prd) for how the open questions were resolved.
 
@@ -79,7 +79,7 @@ It runs as a single Cloudflare Worker with D1 and R2. One command deploys it to 
 
 ### Files and resources
 
-- Upload images, PDFs, text, and code files up to **10 MB**, stored in Cloudflare R2.
+- Upload images, PDFs, text, and code files up to **10 MB**. Files are split into 256 KiB chunks and stored in your Cloudflare D1 database, so no R2 bucket or payment method is needed.
 - Preview images, PDFs, and text or code files in the app. Markdown files render as formatted Markdown. Download any file.
 - Save external links with a title and notes.
 - Rename, delete, and drag files onto the drop zone to upload.
@@ -114,9 +114,9 @@ It runs as a single Cloudflare Worker with D1 and R2. One command deploys it to 
 | Markdown | react-markdown, remark-gfm, rehype-highlight |
 | Routing | React Router 7 |
 | API | Hono on Cloudflare Workers, zod validation |
-| Storage | Cloudflare D1 (SQLite) for data, R2 for uploads |
+| Storage | Cloudflare D1 (SQLite) for data and uploads (files stored as 256 KiB BLOB chunks) |
 | Export | fflate (zip) |
-| Tooling | Cloudflare Vite plugin, `cf` CLI, Vitest with `@cloudflare/vitest-plugin` (API tests run inside workerd against real D1 and R2 bindings) |
+| Tooling | Cloudflare Vite plugin, `cf` CLI, Vitest with `@cloudflare/vitest-plugin` (API tests run inside workerd against a real D1 binding) |
 | Fonts | Bricolage Grotesque, Instrument Sans, JetBrains Mono (self-hosted via Fontsource) |
 
 ---
@@ -130,7 +130,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:3000>. `npm run dev` starts the Cloudflare Vite plugin through `cf dev`. It runs the Worker, the SPA, and local D1 and R2 simulators in one process. Local state is stored in `.cloudflare/state`.
+Open <http://localhost:3000>. `npm run dev` starts the Cloudflare Vite plugin through `cf dev`. It runs the Worker, the SPA, and a local D1 simulator in one process. Local state is stored in `.cloudflare/state`.
 
 Useful scripts:
 
@@ -149,14 +149,14 @@ Useful scripts:
 
 ## Deploy to Cloudflare
 
-DevPad deploys as one Worker named `devpad` that serves the SPA and the `/api/*` routes. D1 and R2 bindings are declared in [`cloudflare.config.ts`](cloudflare.config.ts).
+DevPad deploys as one Worker named `devpad` that serves the SPA and the `/api/*` routes. The D1 binding is declared in [`cloudflare.config.ts`](cloudflare.config.ts). No R2 bucket is needed: uploaded files are stored in D1.
 
 1. Log in to Cloudflare, or set an API token:
 
    ```bash
    npx cf auth login
    # or
-   export CLOUDFLARE_API_TOKEN=...   # token that can deploy Workers and create D1 + R2 resources
+   export CLOUDFLARE_API_TOKEN=...   # token that can deploy Workers and create D1 databases
    ```
 
 2. Build and deploy:
@@ -167,7 +167,6 @@ DevPad deploys as one Worker named `devpad` that serves the SPA and the `/api/*`
 
    `cf deploy` runs the production build, uploads assets and the Worker, and provisions missing resources automatically (`--provision` is on by default):
    - D1 database: `devpad-db`, bound as `DB`
-   - R2 bucket: `devpad-files`, bound as `FILES`
    - Worker: `devpad`, served at `https://devpad.<your-subdomain>.workers.dev`
 
 3. Open the printed URL. The first API request creates the tables (`worker/schema.ts`), so there is no separate migration step. `migrations/0001_init.sql` is a reference copy of the schema for manual use.
@@ -177,6 +176,15 @@ Check a deploy without uploading anything:
 ```bash
 npm run deploy:dry
 ```
+
+### Deploy from Cloudflare Workers Builds
+
+Connect the repository in the Cloudflare dashboard and keep the default commands:
+
+- Build command: `npx cf build`
+- Deploy command: `npx cf deploy --prebuilt`
+
+The first deploy creates the `devpad-db` D1 database if it does not exist. No R2 bucket is needed because uploaded files are stored in D1.
 
 ### Deploy from GitHub Actions (optional)
 
@@ -196,15 +204,15 @@ Browser (React SPA)
    ▼
 Cloudflare Worker (Hono)
    ├── /api/*            JSON API, zod validation, export builders
-   ├── env.DB  (D1)      projects, board, prompts, ideas, checklists, ...
-   └── env.FILES (R2)    uploaded files at <project_id>/<resource_id>
+   └── env.DB  (D1)      projects, board, prompts, ideas, checklists, and
+                         uploaded files (256 KiB BLOB chunks)
 Static assets (dist/client) are served by the same Worker; unknown paths fall
 back to index.html so client-side routes work on refresh.
 ```
 
 - `cloudflare.config.ts` sends `/api/*` to the Worker first and serves everything else as static assets with single-page-application fallback.
 - The Worker applies the schema lazily once per isolate (`ensureSchema`) so fresh deployments and fresh local states just work.
-- Deletes clean up related data through SQL foreign keys (`ON DELETE CASCADE`) and remove R2 objects when a project or file is deleted.
+- Deletes clean up related data and stored file chunks through SQL foreign keys (`ON DELETE CASCADE`) plus explicit deletes, so removing a file or a project leaves nothing behind.
 - Progress is computed on the server: board cards in columns marked "done" plus checked checklist items, over the total of active cards and checklist items.
 
 ---
@@ -225,6 +233,7 @@ Every record uses a UUID text id and ISO-8601 UTC timestamps (`created_at`, `upd
 | `checklists` | `project_id`, `title`, `position` |
 | `checklist_items` | `checklist_id`, `parent_id` (nullable for sub-tasks), `label`, `is_done`, `sort_order` |
 | `resources` | `project_id`, `kind` (`file` or `link`), `title`, `url_or_path`, `mime_type`, `size_bytes` |
+| `file_chunks` | `resource_id`, `idx`, `data` (BLOB; uploaded files in 256 KiB chunks) |
 
 Lists such as tags and tech stack are stored as JSON arrays in text columns.
 
@@ -305,21 +314,21 @@ npm test
 npm run build
 ```
 
-`tests/api.test.ts` runs a full workflow inside workerd with real local D1 and R2 bindings: create a project, capture and convert inbox items, save prompt versions, manage board columns, cards, and milestones, promote an idea, nest and reorder checklist items, upload, preview, and download a file, search, export JSON, Markdown zip, and the AI brief, then delete the project. It also checks that non-JSON and cross-site writes are rejected (415 and 403), that the API sends baseline security headers, and that search covers the global inbox and `#tag` filters.
+`tests/api.test.ts` runs a full workflow inside workerd with a real local D1 binding: create a project, capture and convert inbox items, save prompt versions, manage board columns, cards, and milestones, promote an idea, nest and reorder checklist items, upload, preview, and download files, search, export JSON, Markdown zip, and the AI brief, then delete the project. It uploads and downloads a 10 MB file to cover the chunked storage, checks that larger files are rejected, and checks that deleting a file or project removes its stored chunks. It also checks that non-JSON and cross-site writes are rejected (415 and 403), that the API sends baseline security headers, and that search covers the global inbox and `#tag` filters.
 
 ---
 
 ## Project structure
 
 ```text
-cloudflare.config.ts        Worker, assets, D1, and R2 bindings (cf config)
+cloudflare.config.ts        Worker, assets, and D1 binding (cf config)
 worker/
   index.ts                  Hono app and route mounting
   schema.ts                 D1 schema and lazy ensureSchema
   routes/                   projects, inbox, prompts, roadmap, ideas,
                             checklists, resources, search, export
-  lib/                      db helpers, mappers, validation, export builders,
-                            sample project data
+  lib/                      db helpers, file chunk store, mappers, validation,
+                            export builders, sample project data
 public/                     Favicon and static response headers (_headers)
 shared/types.ts             Types shared by the Worker and the SPA
 src/
@@ -340,7 +349,7 @@ docs/                       Product requirements (PRD.pdf) and UI screenshots
 - **Zero-auth single user.** This is the V1 decision from the PRD. Anyone who can reach the deployed URL can read and write data. For personal use, keep the URL private or put Cloudflare Access in front of it. Start a new project or add authentication before you open it to a team or the public.
 - Writes are protected against cross-site requests: JSON routes require `Content-Type: application/json` (uploads use multipart), and any mutating request with a cross-site `Origin` or `Sec-Fetch-Site` header gets `403`. Non-browser clients that send no `Origin` header still work.
 - API responses send `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy` headers. `public/_headers` adds the same baseline headers to static assets on Cloudflare.
-- Uploads are limited to 10 MB. Stored files are served with `X-Content-Type-Options: nosniff`; only images and PDFs are served with their own content type, everything else is served as plain text.
+- Uploads are limited to 10 MB. Files are stored as 256 KiB chunks in D1 and served with `X-Content-Type-Options: nosniff`; only images and PDFs are served with their own content type, everything else is served as plain text.
 - There is no telemetry, no analytics, and no third-party runtime service. Fonts and assets are self-hosted.
 
 ---
@@ -354,7 +363,7 @@ docs/                       Product requirements (PRD.pdf) and UI screenshots
 | Default board columns | Backlog, Next up, In progress, Testing, Done. Fully editable. |
 | Upload limit | 10 MB per file (images, PDF, text, code, Markdown). |
 | Exports | JSON backup, Markdown zip, and a copy-ready AI brief. |
-| Hosting | Cloudflare Workers + D1 + R2 in one deployable unit. DevPad targets Cloudflare, so the optional Docker Compose path from the PRD is not included. |
+| Hosting | Cloudflare Workers + D1 in one deployable unit. Uploaded files are stored as BLOB chunks in D1, so no R2 bucket or payment method is needed. DevPad targets Cloudflare, so the optional Docker Compose path from the PRD is not included. |
 | Environment variables | None required. `.env.example` lists the one optional variable for non-interactive deploys. |
 
 ---
@@ -374,4 +383,4 @@ docs/                       Product requirements (PRD.pdf) and UI screenshots
 
 [MIT](LICENSE) © 2026 Christopher Columbus
 
-Built with React, Hono, and Cloudflare Workers, D1, and R2.
+Built with React, Hono, and Cloudflare Workers and D1.

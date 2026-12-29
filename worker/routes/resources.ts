@@ -4,6 +4,7 @@ import { MAX_UPLOAD_BYTES } from "../../shared/types";
 import { one, run, touchProject } from "../lib/db";
 import { ApiError, notFound, parseJson } from "../lib/http";
 import { mapResource, type ResourceRow } from "../lib/mappers";
+import { putFileChunks, readFileChunks } from "../lib/file-store";
 import { cleanFileName, isHttpUrl, newId, nowIso } from "../lib/util";
 import { getProject } from "../lib/workspace";
 
@@ -91,7 +92,6 @@ resources.post("/projects/:projectId/resources/upload", async (c) => {
   const db = c.env.DB;
   const projectId = c.req.param("projectId");
   if (!(await getProject(db, projectId))) throw notFound("Project");
-  if (!c.env.FILES) throw new ApiError(503, "File storage is not configured for this deployment.");
 
   let form: FormData;
   try {
@@ -112,9 +112,7 @@ resources.post("/projects/:projectId/resources/upload", async (c) => {
 
   const id = newId();
   const key = `${projectId}/${id}`;
-  const bytes = await entry.arrayBuffer();
-  await c.env.FILES.put(key, bytes, { httpMetadata: { contentType: mime } });
-
+  const bytes = new Uint8Array(await entry.arrayBuffer());
   const timestamp = nowIso();
   await run(
     db,
@@ -128,6 +126,18 @@ resources.post("/projects/:projectId/resources/upload", async (c) => {
     bytes.byteLength,
     timestamp,
   );
+  try {
+    await putFileChunks(db, id, bytes);
+  } catch (error) {
+    // Never leave a file entry behind when its bytes could not be stored.
+    await db
+      .batch([
+        db.prepare("DELETE FROM file_chunks WHERE resource_id = ?").bind(id),
+        db.prepare("DELETE FROM resources WHERE id = ?").bind(id),
+      ])
+      .catch(() => undefined);
+    throw error;
+  }
   await touchProject(db, projectId, timestamp);
   const row = await getResource(db, id);
   return c.json({ resource: row ? mapResource(row) : null }, 201);
@@ -192,14 +202,10 @@ resources.delete("/resources/:id", async (c) => {
   const existing = await getResource(db, id);
   if (!existing) throw notFound("Resource");
 
-  await run(db, "DELETE FROM resources WHERE id = ?", id);
-  if (existing.kind === "file" && c.env.FILES) {
-    try {
-      await c.env.FILES.delete(existing.url_or_path);
-    } catch (error) {
-      console.error(JSON.stringify({ message: "R2 delete failed", resourceId: id, error: String(error) }));
-    }
-  }
+  await db.batch([
+    db.prepare("DELETE FROM file_chunks WHERE resource_id = ?").bind(id),
+    db.prepare("DELETE FROM resources WHERE id = ?").bind(id),
+  ]);
   await touchProject(db, existing.project_id, nowIso());
   return c.json({ ok: true });
 });
@@ -209,10 +215,6 @@ resources.get("/resources/:id/file", async (c) => {
   const id = c.req.param("id");
   const row = await getResource(db, id);
   if (!row || row.kind !== "file") throw notFound("File");
-  if (!c.env.FILES) throw new ApiError(503, "File storage is not configured for this deployment.");
-
-  const object = await c.env.FILES.get(row.url_or_path);
-  if (!object) throw notFound("File");
 
   const isImage = row.mime_type.startsWith("image/");
   const isPdf = row.mime_type === "application/pdf";
@@ -223,13 +225,13 @@ resources.get("/resources/:id/file", async (c) => {
 
   const headers = new Headers({
     "Content-Type": contentType,
-    "Content-Length": String(object.size),
+    "Content-Length": String(row.size_bytes),
     "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${asciiName}"; filename*=UTF-8''${encodedName}`,
     "Cache-Control": "private, max-age=3600",
     "X-Content-Type-Options": "nosniff",
   });
 
-  return new Response(object.body, { headers });
+  return new Response(readFileChunks(db, row.id, row.size_bytes), { headers });
 });
 
 export default resources;

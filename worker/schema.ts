@@ -116,6 +116,12 @@ export const SCHEMA_STATEMENTS: string[] = [
     created_at TEXT NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS idx_resources_project ON resources(project_id, created_at)`,
+  `CREATE TABLE IF NOT EXISTS file_chunks (
+    resource_id TEXT NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
+    idx INTEGER NOT NULL,
+    data BLOB NOT NULL,
+    PRIMARY KEY (resource_id, idx)
+  )`,
 ];
 
 // Cache the schema check per Worker isolate. Reset on failure so the next request retries.

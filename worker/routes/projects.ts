@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { COLOR_KEYS, DEFAULT_COLUMNS, PROJECT_STATUSES } from "../../shared/types";
-import { all, run } from "../lib/db";
+import { run } from "../lib/db";
 import { notFound, parseJson } from "../lib/http";
 import { createSampleProject } from "../lib/sample";
 import { uniqueSlug } from "../lib/slug";
@@ -71,7 +71,7 @@ projects.post("/projects", async (c) => {
 });
 
 projects.post("/sample-project", async (c) => {
-  const id = await createSampleProject(c.env.DB, c.env.FILES);
+  const id = await createSampleProject(c.env.DB);
   const project = await getProjectSummary(c.env.DB, id);
   return c.json({ project }, 201);
 });
@@ -133,19 +133,6 @@ projects.delete("/projects/:id", async (c) => {
   const existing = await getProject(db, id);
   if (!existing) throw notFound("Project");
 
-  const fileRows = await all<{ url_or_path: string }>(
-    db,
-    "SELECT url_or_path FROM resources WHERE project_id = ? AND kind = 'file'",
-    id,
-  );
-  if (fileRows.length > 0 && c.env.FILES) {
-    try {
-      await c.env.FILES.delete(fileRows.map((row) => row.url_or_path));
-    } catch (error) {
-      console.error(JSON.stringify({ message: "R2 cleanup failed while deleting project", projectId: id, error: String(error) }));
-    }
-  }
-
   // Delete children explicitly so cleanup does not depend on foreign key enforcement.
   await db.batch([
     db.prepare("DELETE FROM checklist_items WHERE checklist_id IN (SELECT id FROM checklists WHERE project_id = ?)").bind(id),
@@ -156,6 +143,7 @@ projects.delete("/projects/:id", async (c) => {
     db.prepare("DELETE FROM milestones WHERE project_id = ?").bind(id),
     db.prepare("DELETE FROM prompts WHERE project_id = ?").bind(id),
     db.prepare("DELETE FROM inbox_items WHERE project_id = ?").bind(id),
+    db.prepare("DELETE FROM file_chunks WHERE resource_id IN (SELECT id FROM resources WHERE project_id = ?)").bind(id),
     db.prepare("DELETE FROM resources WHERE project_id = ?").bind(id),
     db.prepare("DELETE FROM projects WHERE id = ?").bind(id),
   ]);

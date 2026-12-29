@@ -1,7 +1,22 @@
-import { SELF } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
 const BASE = "https://devpad.test";
+
+const DB = (env as unknown as { DB: D1Database }).DB;
+
+async function countChunks(resourceId: string): Promise<number> {
+  const row = await DB.prepare("SELECT COUNT(*) AS n FROM file_chunks WHERE resource_id = ?")
+    .bind(resourceId)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+async function digestHex(bytes: Uint8Array): Promise<string> {
+  const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 interface JsonResponse {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -308,6 +323,7 @@ describe("DevPad API", () => {
     const uploadBody = (await uploadRes.json()) as JsonResponse;
     const fileResource = uploadBody.resource;
     expect(fileResource.mime_type).toBe("text/markdown");
+    expect(await countChunks(fileResource.id)).toBe(1);
 
     const fileRes = await SELF.fetch(`${BASE}/api/resources/${fileResource.id}/file`);
     expect(fileRes.status).toBe(200);
@@ -316,6 +332,41 @@ describe("DevPad API", () => {
 
     const downloadRes = await SELF.fetch(`${BASE}/api/resources/${fileResource.id}/file?download=1`);
     expect(downloadRes.headers.get("content-disposition")).toContain("attachment");
+
+    // A 10 MB file is split into chunks and streams back byte for byte
+    const bigBytes = new Uint8Array(10 * 1024 * 1024);
+    for (let i = 0; i < bigBytes.byteLength; i += 1) bigBytes[i] = (i * 31 + 7) % 251;
+    const bigForm = new FormData();
+    bigForm.append("file", new File([bigBytes], "big-notes.txt", { type: "text/plain" }));
+    const bigUploadRes = await SELF.fetch(`${BASE}/api/projects/${projectId}/resources/upload`, {
+      method: "POST",
+      body: bigForm,
+    });
+    expect(bigUploadRes.status).toBe(201);
+    const bigResource = ((await bigUploadRes.json()) as JsonResponse).resource;
+    expect(bigResource.size_bytes).toBe(bigBytes.byteLength);
+    expect(await countChunks(bigResource.id)).toBe(40);
+
+    const bigDownloadRes = await SELF.fetch(`${BASE}/api/resources/${bigResource.id}/file?download=1`);
+    expect(bigDownloadRes.status).toBe(200);
+    expect(bigDownloadRes.headers.get("content-length")).toBe(String(bigBytes.byteLength));
+    const downloadedBytes = new Uint8Array(await bigDownloadRes.arrayBuffer());
+    expect(downloadedBytes.byteLength).toBe(bigBytes.byteLength);
+    expect(await digestHex(downloadedBytes)).toBe(await digestHex(bigBytes));
+
+    // Files over the 10 MB limit are rejected
+    const tooBigForm = new FormData();
+    tooBigForm.append("file", new File([new Uint8Array(10 * 1024 * 1024 + 1)], "too-big.txt", { type: "text/plain" }));
+    const tooBigRes = await SELF.fetch(`${BASE}/api/projects/${projectId}/resources/upload`, {
+      method: "POST",
+      body: tooBigForm,
+    });
+    expect(tooBigRes.status).toBe(413);
+
+    // Removing a file removes its stored chunks
+    const deleteBig = await call(`/api/resources/${bigResource.id}`, { method: "DELETE" });
+    expect(deleteBig.status).toBe(200);
+    expect(await countChunks(bigResource.id)).toBe(0);
 
     const badForm = new FormData();
     badForm.append("file", new File(["<svg></svg>"], "vector.svg", { type: "image/svg+xml" }));
@@ -370,6 +421,11 @@ describe("DevPad API", () => {
     expect(sampleWs.body.checklists.length).toBe(2);
     expect(sampleWs.body.resources.length).toBe(3);
     expect(sampleWs.body.project.progress).toBeGreaterThan(0);
+    const sampleFile = sampleWs.body.resources.find((entry: JsonResponse) => entry.kind === "file");
+    expect(sampleFile).toBeTruthy();
+    const sampleFileRes = await SELF.fetch(`${BASE}/api/resources/${sampleFile.id}/file`);
+    expect(sampleFileRes.status).toBe(200);
+    expect(await sampleFileRes.text()).toContain("Hydration copy notes");
 
     // Listing projects returns stats
     const list = await call("/api/projects");
@@ -391,5 +447,6 @@ describe("DevPad API", () => {
     expect(gone.status).toBe(404);
     const remaining = await call("/api/projects");
     expect(remaining.body.projects.length).toBe(1);
+    expect(await countChunks(fileResource.id)).toBe(0);
   });
 });

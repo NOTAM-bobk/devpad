@@ -1,6 +1,7 @@
 // Seeds the walkthrough project from the PRD: "Water Intake Tracker App".
 
 import { DEFAULT_COLUMNS } from "../../shared/types";
+import { chunkInsertStatements } from "./file-store";
 import { uniqueSlug } from "./slug";
 import { newId } from "./util";
 
@@ -72,7 +73,7 @@ const coachPrompt = [
   "- Suggest the next glass when the user is behind their daily goal of {{daily_goal_oz}} oz.",
 ].join("\n");
 
-export async function createSampleProject(db: D1Database, files: R2Bucket | undefined): Promise<string> {
+export async function createSampleProject(db: D1Database): Promise<string> {
   const now = Date.now();
   const at = (days: number, hours = 0): string => new Date(now + days * DAY + hours * HOUR).toISOString();
   const day = (days: number): string => new Date(now + days * DAY).toISOString().slice(0, 10);
@@ -417,25 +418,19 @@ export async function createSampleProject(db: D1Database, files: R2Bucket | unde
     );
   }
 
-  // Seed one text file in R2 so file preview and download can be tried right away.
-  if (files) {
-    try {
-      const resourceId = newId();
-      const key = `${projectId}/${resourceId}`;
-      const bytes = new TextEncoder().encode(notes);
-      await files.put(key, bytes, { httpMetadata: { contentType: "text/markdown; charset=utf-8" } });
-      stmts.push(
-        db
-          .prepare(
-            `INSERT INTO resources (id, project_id, kind, title, url_or_path, mime_type, size_bytes, created_at)
-             VALUES (?, ?, 'file', ?, ?, ?, ?, ?)`,
-          )
-          .bind(resourceId, projectId, "hydration-copy-notes.md", key, "text/markdown", bytes.byteLength, at(0, -2)),
-      );
-    } catch (error) {
-      console.error(JSON.stringify({ message: "Sample file upload skipped", error: String(error) }));
-    }
-  }
+  // Seed one Markdown file so file preview and download can be tried right away.
+  const resourceId = newId();
+  const key = `${projectId}/${resourceId}`;
+  const bytes = new TextEncoder().encode(notes);
+  stmts.push(
+    db
+      .prepare(
+        `INSERT INTO resources (id, project_id, kind, title, url_or_path, mime_type, size_bytes, created_at)
+         VALUES (?, ?, 'file', ?, ?, ?, ?, ?)`,
+      )
+      .bind(resourceId, projectId, "hydration-copy-notes.md", key, "text/markdown", bytes.byteLength, at(0, -2)),
+    ...chunkInsertStatements(db, resourceId, bytes),
+  );
 
   await db.batch(stmts);
   return projectId;

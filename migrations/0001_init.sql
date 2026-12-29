@@ -125,3 +125,12 @@ CREATE TABLE IF NOT EXISTS resources (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_resources_project ON resources(project_id, created_at);
+
+-- Uploaded files are split into 256 KiB chunks so each row stays well below the
+-- D1 row size limit, and the app needs only D1 (no R2 bucket).
+CREATE TABLE IF NOT EXISTS file_chunks (
+  resource_id TEXT NOT NULL REFERENCES resources(id) ON DELETE CASCADE,
+  idx INTEGER NOT NULL,
+  data BLOB NOT NULL,
+  PRIMARY KEY (resource_id, idx)
+);

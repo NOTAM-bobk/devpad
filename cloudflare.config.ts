@@ -4,9 +4,10 @@ import { bindings, defineConfig } from "cf/config";
  * DevPad runs as a single Worker:
  * - Worker code + Hono API in `worker/` (bound to `/api/*` first)
  * - Static React SPA in `src/` (built to `dist/client`, served as assets)
- * - D1 database (`DB`) for structured data, R2 bucket (`FILES`) for uploads
+ * - D1 database (`DB`) for structured data and uploaded files (stored as
+ *   256 KiB BLOB chunks, so the app works without an R2 bucket)
  *
- * The D1 database and R2 bucket are auto-provisioned on the first deploy.
+ * The D1 database is auto-provisioned on the first deploy.
  * The Worker creates its own tables on the first API request (see worker/schema.ts),
  * so no migration step is needed.
  */
@@ -33,7 +34,6 @@ export default defineConfig({
     },
     env: {
       DB: bindings.d1({ name: "devpad-db" }),
-      FILES: bindings.r2({ name: "devpad-files" }),
     },
   },
 });
