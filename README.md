@@ -79,7 +79,7 @@ It runs as a single Cloudflare Worker with D1. One command deploys it to your ow
 
 ### Files and resources
 
-- Upload images, PDFs, text, and code files up to **10 MB**. Files are split into 256 KiB chunks and stored in your Cloudflare D1 database, so no R2 bucket or payment method is needed.
+- Upload images, PDFs, text, and code files up to **10 MB**. Files are split into 256 KiB chunks and stored in your Cloudflare D1 database, so no R2 bucket or payment method is needed. Uploads count against your D1 storage and row limits: a 10 MB file uses 40 chunk rows plus one resource row, so move very large file collections to object storage if you outgrow D1.
 - Preview images, PDFs, and text or code files in the app. Markdown files render as formatted Markdown. Download any file.
 - Save external links with a title and notes.
 - Rename, delete, and drag files onto the drop zone to upload.
@@ -314,7 +314,7 @@ npm test
 npm run build
 ```
 
-`tests/api.test.ts` runs a full workflow inside workerd with a real local D1 binding: create a project, capture and convert inbox items, save prompt versions, manage board columns, cards, and milestones, promote an idea, nest and reorder checklist items, upload, preview, and download files, search, export JSON, Markdown zip, and the AI brief, then delete the project. It uploads and downloads a 10 MB file to cover the chunked storage, checks that larger files are rejected, and checks that deleting a file or project removes its stored chunks. It also checks that non-JSON and cross-site writes are rejected (415 and 403), that the API sends baseline security headers, and that search covers the global inbox and `#tag` filters.
+`tests/api.test.ts` runs a full workflow inside workerd with a real local D1 binding: create a project, capture and convert inbox items, save prompt versions, manage board columns, cards, and milestones, promote an idea, nest and reorder checklist items, upload, preview, and download files, search, export JSON, Markdown zip, and the AI brief, then delete the project. It uploads and downloads a 10 MB file to cover the chunked storage, checks that larger files are rejected, checks that deleting a file or project removes its stored chunks, and checks that a file with missing or mismatched stored data returns a clear error instead of a broken download. It also checks that non-JSON and cross-site writes are rejected (415 and 403), that the API sends baseline security headers, and that search covers the global inbox and `#tag` filters.
 
 ---
 

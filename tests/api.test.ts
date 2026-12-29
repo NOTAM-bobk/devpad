@@ -349,7 +349,6 @@ describe("DevPad API", () => {
 
     const bigDownloadRes = await SELF.fetch(`${BASE}/api/resources/${bigResource.id}/file?download=1`);
     expect(bigDownloadRes.status).toBe(200);
-    expect(bigDownloadRes.headers.get("content-length")).toBe(String(bigBytes.byteLength));
     const downloadedBytes = new Uint8Array(await bigDownloadRes.arrayBuffer());
     expect(downloadedBytes.byteLength).toBe(bigBytes.byteLength);
     expect(await digestHex(downloadedBytes)).toBe(await digestHex(bigBytes));
@@ -367,6 +366,27 @@ describe("DevPad API", () => {
     const deleteBig = await call(`/api/resources/${bigResource.id}`, { method: "DELETE" });
     expect(deleteBig.status).toBe(200);
     expect(await countChunks(bigResource.id)).toBe(0);
+
+    // A file row with missing chunks or a wrong recorded size fails with a clear error
+    const brokenForm = new FormData();
+    brokenForm.append("file", new File(["temporary"], "broken.txt", { type: "text/plain" }));
+    const brokenUpload = await SELF.fetch(`${BASE}/api/projects/${projectId}/resources/upload`, { method: "POST", body: brokenForm });
+    const brokenResource = ((await brokenUpload.json()) as JsonResponse).resource;
+    await DB.prepare("DELETE FROM file_chunks WHERE resource_id = ?").bind(brokenResource.id).run();
+    const brokenGet = await SELF.fetch(`${BASE}/api/resources/${brokenResource.id}/file`);
+    expect(brokenGet.status).toBe(500);
+    const brokenBody = (await brokenGet.json()) as JsonResponse;
+    expect(String(brokenBody.error.message)).toContain("incomplete");
+    await call(`/api/resources/${brokenResource.id}`, { method: "DELETE" });
+
+    const sizeForm = new FormData();
+    sizeForm.append("file", new File(["abc"], "wrong-size.txt", { type: "text/plain" }));
+    const sizeUpload = await SELF.fetch(`${BASE}/api/projects/${projectId}/resources/upload`, { method: "POST", body: sizeForm });
+    const sizeResource = ((await sizeUpload.json()) as JsonResponse).resource;
+    await DB.prepare("UPDATE resources SET size_bytes = size_bytes + 1 WHERE id = ?").bind(sizeResource.id).run();
+    const sizeGet = await SELF.fetch(`${BASE}/api/resources/${sizeResource.id}/file`);
+    expect(sizeGet.status).toBe(500);
+    await call(`/api/resources/${sizeResource.id}`, { method: "DELETE" });
 
     const badForm = new FormData();
     badForm.append("file", new File(["<svg></svg>"], "vector.svg", { type: "image/svg+xml" }));

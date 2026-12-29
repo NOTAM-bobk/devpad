@@ -1,7 +1,7 @@
 // Seeds the walkthrough project from the PRD: "Water Intake Tracker App".
 
 import { DEFAULT_COLUMNS } from "../../shared/types";
-import { chunkInsertStatements } from "./file-store";
+import { fileInsertStatements } from "./file-store";
 import { uniqueSlug } from "./slug";
 import { newId } from "./util";
 
@@ -423,13 +423,11 @@ export async function createSampleProject(db: D1Database): Promise<string> {
   const key = `${projectId}/${resourceId}`;
   const bytes = new TextEncoder().encode(notes);
   stmts.push(
-    db
-      .prepare(
-        `INSERT INTO resources (id, project_id, kind, title, url_or_path, mime_type, size_bytes, created_at)
-         VALUES (?, ?, 'file', ?, ?, ?, ?, ?)`,
-      )
-      .bind(resourceId, projectId, "hydration-copy-notes.md", key, "text/markdown", bytes.byteLength, at(0, -2)),
-    ...chunkInsertStatements(db, resourceId, bytes),
+    ...fileInsertStatements(
+      db,
+      { id: resourceId, projectId, title: "hydration-copy-notes.md", key, mimeType: "text/markdown", createdAt: at(0, -2) },
+      bytes,
+    ),
   );
 
   await db.batch(stmts);

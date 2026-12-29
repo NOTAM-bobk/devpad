@@ -4,7 +4,7 @@ import { MAX_UPLOAD_BYTES } from "../../shared/types";
 import { one, run, touchProject } from "../lib/db";
 import { ApiError, notFound, parseJson } from "../lib/http";
 import { mapResource, type ResourceRow } from "../lib/mappers";
-import { putFileChunks, readFileChunks } from "../lib/file-store";
+import { createStoredFile, hasCompleteFile, readFileChunks } from "../lib/file-store";
 import { cleanFileName, isHttpUrl, newId, nowIso } from "../lib/util";
 import { getProject } from "../lib/workspace";
 
@@ -111,33 +111,13 @@ resources.post("/projects/:projectId/resources/upload", async (c) => {
   }
 
   const id = newId();
-  const key = `${projectId}/${id}`;
-  const bytes = new Uint8Array(await entry.arrayBuffer());
   const timestamp = nowIso();
-  await run(
+  const bytes = new Uint8Array(await entry.arrayBuffer());
+  await createStoredFile(
     db,
-    `INSERT INTO resources (id, project_id, kind, title, url_or_path, mime_type, size_bytes, created_at)
-     VALUES (?, ?, 'file', ?, ?, ?, ?, ?)`,
-    id,
-    projectId,
-    title,
-    key,
-    mime,
-    bytes.byteLength,
-    timestamp,
+    { id, projectId, title, key: `${projectId}/${id}`, mimeType: mime, createdAt: timestamp },
+    bytes,
   );
-  try {
-    await putFileChunks(db, id, bytes);
-  } catch (error) {
-    // Never leave a file entry behind when its bytes could not be stored.
-    await db
-      .batch([
-        db.prepare("DELETE FROM file_chunks WHERE resource_id = ?").bind(id),
-        db.prepare("DELETE FROM resources WHERE id = ?").bind(id),
-      ])
-      .catch(() => undefined);
-    throw error;
-  }
   await touchProject(db, projectId, timestamp);
   const row = await getResource(db, id);
   return c.json({ resource: row ? mapResource(row) : null }, 201);
@@ -215,6 +195,9 @@ resources.get("/resources/:id/file", async (c) => {
   const id = c.req.param("id");
   const row = await getResource(db, id);
   if (!row || row.kind !== "file") throw notFound("File");
+  if (!(await hasCompleteFile(db, row.id, row.size_bytes))) {
+    throw new ApiError(500, "The stored copy of this file is incomplete. Upload it again.");
+  }
 
   const isImage = row.mime_type.startsWith("image/");
   const isPdf = row.mime_type === "application/pdf";
@@ -225,7 +208,6 @@ resources.get("/resources/:id/file", async (c) => {
 
   const headers = new Headers({
     "Content-Type": contentType,
-    "Content-Length": String(row.size_bytes),
     "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${asciiName}"; filename*=UTF-8''${encodedName}`,
     "Cache-Control": "private, max-age=3600",
     "X-Content-Type-Options": "nosniff",
