@@ -13,6 +13,10 @@ export class ApiError extends Error {
 export const notFound = (what: string): ApiError => new ApiError(404, `${what} not found. It may have been deleted.`);
 
 export async function parseJson<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    throw new ApiError(415, "Send JSON with the Content-Type application/json header.");
+  }
   let raw: unknown;
   try {
     raw = await request.json();

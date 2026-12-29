@@ -65,18 +65,6 @@ function buildItemTree(items: ChecklistItem[]): ChecklistItemNode[] {
   return roots;
 }
 
-function flattenItems(nodes: ChecklistItemNode[]): ChecklistItemNode[] {
-  const out: ChecklistItemNode[] = [];
-  const visit = (list: ChecklistItemNode[]): void => {
-    for (const node of list) {
-      out.push(node);
-      visit(node.children);
-    }
-  };
-  visit(nodes);
-  return out;
-}
-
 export interface SummaryInput {
   columns: BoardColumn[];
   inbox: InboxItem[];
@@ -251,6 +239,3 @@ export async function getProjectSummary(db: D1Database, projectId: string): Prom
   const workspace = await getWorkspace(db, projectId);
   return workspace ? workspace.project : null;
 }
-
-/** Flatten helper used where nested checklist items count toward totals. */
-export const flattenChecklist = (nodes: ChecklistItemNode[]): ChecklistItemNode[] => flattenItems(nodes);

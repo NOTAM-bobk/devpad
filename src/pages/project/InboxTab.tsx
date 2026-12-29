@@ -38,7 +38,9 @@ export function InboxTab() {
       {
         onSuccess: () => {
           if (!action) return;
-          toast.success(action.toast, {
+          const message =
+            type === "card" ? `Saved as a board card in ${ws.columns[0]?.name ?? "Backlog"}` : action.toast;
+          toast.success(message, {
             action: {
               label: "View",
               onClick: () => navigate(`/projects/${projectId}/${action.tab}`),

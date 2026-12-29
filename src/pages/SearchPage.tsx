@@ -56,6 +56,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 
 function resultPath(result: SearchResult): string {
+  if (!result.project_id) return "/inbox";
   const base = `/projects/${result.project_id}`;
   switch (result.type) {
     case "project":

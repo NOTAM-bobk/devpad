@@ -41,9 +41,13 @@ function escapeLike(value: string): string {
 
 search.get("/search", async (c) => {
   const db = c.env.DB;
-  const query = (c.req.query("q") ?? "").trim().slice(0, 200);
+  const rawQuery = (c.req.query("q") ?? "").trim().slice(0, 200);
   const projectId = c.req.query("project_id")?.trim() || undefined;
-  const tagFilter = c.req.query("tag")?.trim().toLowerCase() || undefined;
+  const explicitTag = c.req.query("tag")?.trim().toLowerCase() || undefined;
+  // Typing "#tag" in the search box is a shortcut for the tag filter.
+  const hashTag = /^#([^\s#]+)$/.exec(rawQuery)?.[1]?.toLowerCase();
+  const tagFilter = explicitTag ?? hashTag;
+  const query = hashTag && !explicitTag ? hashTag : rawQuery;
   const perType = Math.min(Math.max(Number(c.req.query("limit") ?? 8) || 8, 1), 20);
 
   if (!query) {
@@ -137,11 +141,11 @@ search.get("/search", async (c) => {
       ...checklistClause.params,
       perType,
     ),
-    all<BaseRow & { item_type_hint: string; content: string; project_id: string; project_name: string }>(
+    all<BaseRow & { item_type_hint: string; content: string; project_id: string | null; project_name: string | null }>(
       db,
       `SELECT ii.id, ii.project_id, pr.name AS project_name, pr.color AS project_color, ii.content,
               ii.item_type_hint, ii.created_at AS updated_at
-       FROM inbox_items ii JOIN projects pr ON pr.id = ii.project_id
+       FROM inbox_items ii LEFT JOIN projects pr ON pr.id = ii.project_id
        WHERE (ii.content LIKE ? ESCAPE '\\')${inboxClause.sql}
        ORDER BY ii.created_at DESC LIMIT ?`,
       pattern,
@@ -240,8 +244,8 @@ search.get("/search", async (c) => {
     results.push({
       type: "inbox",
       id: row.id,
-      project_id: row.project_id,
-      project_name: row.project_name,
+      project_id: row.project_id ?? "",
+      project_name: row.project_name ?? "Global inbox",
       project_color: row.project_color ?? "marigold",
       title: firstLineTitle(row.content, 80),
       snippet: makeSnippet(row.content, query),

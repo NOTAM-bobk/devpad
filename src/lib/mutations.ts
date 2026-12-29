@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { Idea, InboxHint, InboxItem, ProjectStatus, Prompt, Workspace } from "../../shared/types";
 import {
@@ -488,11 +488,6 @@ export function useDeleteIdea(projectId: string) {
       errorMessage: "Could not delete the idea.",
     }),
   );
-}
-
-/** Shared helper for hooks that only need to refresh the dashboard list. */
-export function invalidateProjects(qc: QueryClient): void {
-  void qc.invalidateQueries({ queryKey: queryKeys.projects });
 }
 
 export type { ProjectsResponse };

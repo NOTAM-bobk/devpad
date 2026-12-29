@@ -1,7 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import type { Prompt } from "../../shared/types";
-import { all, one, run, touchProject } from "../lib/db";
+import { one, run, touchProject } from "../lib/db";
 import { ApiError, notFound, parseJson } from "../lib/http";
 import { mapPrompt, type PromptRow } from "../lib/mappers";
 import { cleanTagList, newId, nowIso } from "../lib/util";
@@ -153,11 +152,5 @@ prompts.delete("/prompts/:id", async (c) => {
   await touchProject(db, existing.project_id, nowIso());
   return c.json({ ok: true });
 });
-
-/** List all prompts for a project (used by the export builder). */
-export async function listPromptRows(db: D1Database, projectId: string): Promise<Prompt[]> {
-  const rows = await all<PromptRow>(db, "SELECT * FROM prompts WHERE project_id = ? ORDER BY updated_at DESC", projectId);
-  return rows.map(mapPrompt);
-}
 
 export default prompts;

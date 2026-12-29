@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Resource } from "../../../shared/types";
 import { resourceFileUrl } from "../../lib/api";
 import { formatBytes, formatRelative } from "../../lib/utils";
+import { Markdown } from "../Markdown";
 import { Spinner } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
@@ -22,6 +23,11 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
   const isText =
     resource?.kind === "file" &&
     (resource.mime_type.startsWith("text/") || resource.mime_type === "application/json");
+  const isMarkdown =
+    resource?.kind === "file" &&
+    (resource.mime_type === "text/markdown" ||
+      resource.mime_type === "text/x-markdown" ||
+      /\.(md|markdown)$/i.test(resource.title));
 
   const [text, setText] = useState<string | null>(null);
   const [textState, setTextState] = useState<"idle" | "loading" | "error">("idle");
@@ -68,7 +74,7 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
             <DialogHeader className="pr-14">
               <DialogTitle className="break-words text-lg">{resource.title}</DialogTitle>
               <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-3">
-                <span>{isImage ? "Image" : isPdf ? "PDF document" : "Text file"}</span>
+                <span>{isImage ? "Image" : isPdf ? "PDF document" : isMarkdown ? "Markdown file" : "Text file"}</span>
                 <span aria-hidden="true">·</span>
                 <span>{formatBytes(resource.size_bytes)}</span>
                 <span aria-hidden="true">·</span>
@@ -106,9 +112,15 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
                   </div>
                 ) : (
                   <div>
-                    <pre className="max-h-[58dvh] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-surface-2/50 p-4 font-mono text-xs leading-relaxed text-text">
-                      {text ?? ""}
-                    </pre>
+                    {isMarkdown ? (
+                      <div className="max-h-[58dvh] overflow-auto rounded-xl border border-border bg-surface-2/50 p-4">
+                        <Markdown>{text ?? ""}</Markdown>
+                      </div>
+                    ) : (
+                      <pre className="max-h-[58dvh] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-surface-2/50 p-4 font-mono text-xs leading-relaxed text-text">
+                        {text ?? ""}
+                      </pre>
+                    )}
                     {truncated ? (
                       <p className="mt-2 text-xs text-text-3">
                         Preview cut off after {PREVIEW_LIMIT.toLocaleString("en-US")} characters. Download the file to

@@ -230,9 +230,4 @@ checklists.post("/checklist-items/:id/move", async (c) => {
   return c.json({ ok: true });
 });
 
-/** Used by the seed/export helpers. */
-export async function listChecklistRows(db: D1Database, projectId: string): Promise<ChecklistRow[]> {
-  return all<ChecklistRow>(db, "SELECT * FROM checklists WHERE project_id = ? ORDER BY position, created_at", projectId);
-}
-
 export default checklists;

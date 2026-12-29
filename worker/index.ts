@@ -14,6 +14,39 @@ import search from "./routes/search";
 
 const app = new Hono<{ Bindings: Env }>();
 
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+// Baseline security headers for every Worker response.
+app.use("*", async (c, next) => {
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("X-Frame-Options", "DENY");
+  c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+  c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  await next();
+});
+
+// Block cross-site writes. The API is zero-auth in V1, so a page on another
+// origin must not be able to change data (CSRF). Non-browser clients that send
+// no Origin header still work.
+app.use("/api/*", async (c, next) => {
+  if (MUTATING_METHODS.has(c.req.method)) {
+    const origin = c.req.header("origin");
+    const fetchSite = c.req.header("sec-fetch-site");
+    let crossSite = false;
+    if (origin) {
+      try {
+        crossSite = new URL(origin).host !== new URL(c.req.url).host;
+      } catch {
+        crossSite = true;
+      }
+    }
+    if (crossSite || (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none")) {
+      return c.json({ error: { message: "Cross-site requests are not allowed." } }, 403);
+    }
+  }
+  await next();
+});
+
 // Make sure the D1 schema exists before any API request touches the database.
 app.use("/api/*", async (c, next) => {
   await ensureSchema(c.env.DB);

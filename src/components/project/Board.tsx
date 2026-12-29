@@ -186,6 +186,22 @@ export function Board({ workspace, onOpenCard, onRenameColumn, onDeleteColumn, o
     if (updates.length > 0) reorderCards.mutate({ updates, nextCards });
   };
 
+  const describeItem = (id: string | number): string => {
+    const raw = String(id);
+    const columnId = raw.startsWith("col:") ? raw.slice(4) : raw;
+    const column = workspace.columns.find((entry) => entry.id === columnId);
+    if (column) return `${column.name} column`;
+    const card = workspace.cards.find((entry) => entry.id === raw);
+    return card ? `card "${card.title}"` : "item";
+  };
+  const targetColumnName = (id: string | number): string => {
+    const raw = String(id);
+    const columnId = raw.startsWith("col:")
+      ? raw.slice(4)
+      : (workspace.cards.find((card) => card.id === raw)?.column_id ?? raw);
+    return workspace.columns.find((entry) => entry.id === columnId)?.name ?? "another";
+  };
+
   const cardCount = workspace.cards.length;
 
   return (
@@ -200,6 +216,22 @@ export function Board({ workspace, onOpenCard, onRenameColumn, onDeleteColumn, o
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActiveId(null)}
+        accessibility={{
+          announcements: {
+            onDragStart: ({ active }) => `Picked up ${describeItem(active.id)}.`,
+            onDragOver: ({ active, over }) =>
+              over ? `${describeItem(active.id)} is over ${describeItem(over.id)}.` : undefined,
+            onDragEnd: ({ active, over }) =>
+              over
+                ? `Dropped ${describeItem(active.id)} in the ${targetColumnName(over.id)} column.`
+                : `Dropped ${describeItem(active.id)}.`,
+            onDragCancel: ({ active }) => `Cancelled moving ${describeItem(active.id)}.`,
+          },
+          screenReaderInstructions: {
+            draggable:
+              "Press Space to pick up a card. Use the arrow keys to move it, then press Space to drop it. Press Escape to cancel.",
+          },
+        }}
       >
         <div className="-mx-1 flex items-stretch gap-3.5 overflow-x-auto px-1 pb-3 sm:gap-4">
           {columns.map((column, index) => (

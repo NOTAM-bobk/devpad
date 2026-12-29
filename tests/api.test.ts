@@ -37,13 +37,44 @@ const patch = (path: string, data: unknown) =>
 describe("DevPad API", () => {
   it("supports the full project workflow", async () => {
     // Health and empty state
-    const health = await call("/api/health");
-    expect(health.status).toBe(200);
+    const healthRes = await SELF.fetch(`${BASE}/api/health`);
+    expect(healthRes.status).toBe(200);
+    expect(healthRes.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(healthRes.headers.get("x-frame-options")).toBe("DENY");
+    expect(healthRes.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+    const health = { status: healthRes.status, body: (await healthRes.json()) as JsonResponse };
     expect(health.body.ok).toBe(true);
 
     const empty = await call("/api/projects");
     expect(empty.status).toBe(200);
     expect(empty.body.projects).toEqual([]);
+
+    // CSRF hardening: non-JSON and cross-site writes are rejected
+    const wrongType = await call("/api/projects", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify({ name: "Sneaky" }),
+    });
+    expect(wrongType.status).toBe(415);
+    const crossSite = await call("/api/projects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://evil.example" },
+      body: JSON.stringify({ name: "Sneaky" }),
+    });
+    expect(crossSite.status).toBe(403);
+    const crossSiteFetch = await call("/api/inbox", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Sec-Fetch-Site": "cross-site" },
+      body: JSON.stringify({ content: "Sneaky" }),
+    });
+    expect(crossSiteFetch.status).toBe(403);
+    const sameSite = await call("/api/projects", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: BASE, "Sec-Fetch-Site": "same-origin" },
+      body: JSON.stringify({ name: "Same origin ok" }),
+    });
+    expect(sameSite.status).toBe(201);
+    await call(`/api/projects/${sameSite.body.project.id}`, { method: "DELETE" });
 
     // Create a project with de-duplicated lists and default columns
     const created = await post("/api/projects", {
@@ -108,6 +139,11 @@ describe("DevPad API", () => {
     const globalItem = await post("/api/inbox", { content: "Global thought" });
     expect(globalItem.status).toBe(201);
     expect(globalItem.body.item.project_id).toBeNull();
+    const globalSearch = await call("/api/search?q=Global%20thought");
+    expect(globalSearch.status).toBe(200);
+    expect(
+      globalSearch.body.results.some((r: JsonResponse) => r.type === "inbox" && r.project_id === "" && r.project_name === "Global inbox"),
+    ).toBe(true);
     const noProject = await post(`/api/inbox/${globalItem.body.item.id}/convert`, { type: "prompt" });
     expect(noProject.status).toBe(400);
     const convertedGlobal = await post(`/api/inbox/${globalItem.body.item.id}/convert`, {
@@ -295,6 +331,10 @@ describe("DevPad API", () => {
     expect(search.body.results.some((r: JsonResponse) => r.type === "prompt")).toBe(true);
     const tagSearch = await call(`/api/search?q=goal&tag=ui&project_id=${projectId}`);
     expect(tagSearch.body.results.every((r: JsonResponse) => r.tags.includes("ui"))).toBe(true);
+    const hashTagSearch = await call("/api/search?q=%23ui");
+    expect(hashTagSearch.status).toBe(200);
+    expect(hashTagSearch.body.results.length).toBeGreaterThan(0);
+    expect(hashTagSearch.body.results.every((r: JsonResponse) => r.tags.includes("ui"))).toBe(true);
 
     // Exports
     const jsonExport = await call(`/api/projects/${projectId}/export?format=json`);

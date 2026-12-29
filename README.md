@@ -42,7 +42,7 @@ It runs as a single Cloudflare Worker with D1 and R2. One command deploys it to 
 ### Projects dashboard
 
 - Create, edit, archive, restore, and delete projects. Each project has a summary, status (`idea`, `building`, `paused`, `shipped`, `archived`), tech stack, and tags.
-- Project cards show live progress (board cards done + checklist items checked), status filter pills, tag filter, sort order, and full text search.
+- Project cards show live progress (board cards done + checklist items checked), status filter pills, tag filter, sort order, and a search box that opens global search.
 - **Load sample project** seeds a complete demo project ("Water Intake Tracker App") so you can explore every feature in a few seconds.
 
 ### Inbox and quick capture
@@ -80,14 +80,14 @@ It runs as a single Cloudflare Worker with D1 and R2. One command deploys it to 
 ### Files and resources
 
 - Upload images, PDFs, text, and code files up to **10 MB**, stored in Cloudflare R2.
-- Preview images, PDFs, and text or code files in the app. Download any file.
+- Preview images, PDFs, and text or code files in the app. Markdown files render as formatted Markdown. Download any file.
 - Save external links with a title and notes.
 - Rename, delete, and drag files onto the drop zone to upload.
 
 ### Search
 
-- Global search (`/` or the sidebar Search link) across projects, prompts, ideas, cards, checklist items, and inbox notes, with snippets and highlighted matches.
-- Filter by project and by tag (`#tag`).
+- Global search (`/` or the sidebar Search link) across projects, prompts, ideas, cards, checklist items, and inbox notes (including the global inbox), with snippets and highlighted matches.
+- Filter by project and by tag. Type `#tag` in the search box as a shortcut for the tag filter.
 
 ### Export
 
@@ -251,7 +251,7 @@ All routes live under `/api`. Errors use `{ "error": { "message": "..." } }`.
 | `POST /api/projects/:projectId/prompts` | Create a prompt |
 | `PATCH /api/prompts/:id` | Edit a prompt |
 | `POST /api/prompts/:id/versions` | Save a new version of a prompt |
-| `DELETE /api/prompts/:id` | Delete a prompt or version |
+| `DELETE /api/prompts/:id` | Delete a prompt and all of its versions |
 | `POST /api/projects/:projectId/columns` | Add a board column |
 | `PATCH /api/columns/:id` | Rename a column or change its done flag |
 | `POST /api/columns/:id/move` | Move a column left or right |
@@ -305,7 +305,7 @@ npm test
 npm run build
 ```
 
-`tests/api.test.ts` runs a full workflow inside workerd with real local D1 and R2 bindings: create a project, capture and convert inbox items, save prompt versions, manage board columns, cards, and milestones, promote an idea, nest and reorder checklist items, upload, preview, and download a file, search, export JSON, Markdown zip, and the AI brief, then delete the project.
+`tests/api.test.ts` runs a full workflow inside workerd with real local D1 and R2 bindings: create a project, capture and convert inbox items, save prompt versions, manage board columns, cards, and milestones, promote an idea, nest and reorder checklist items, upload, preview, and download a file, search, export JSON, Markdown zip, and the AI brief, then delete the project. It also checks that non-JSON and cross-site writes are rejected (415 and 403), that the API sends baseline security headers, and that search covers the global inbox and `#tag` filters.
 
 ---
 
@@ -320,6 +320,7 @@ worker/
                             checklists, resources, search, export
   lib/                      db helpers, mappers, validation, export builders,
                             sample project data
+public/                     Favicon and static response headers (_headers)
 shared/types.ts             Types shared by the Worker and the SPA
 src/
   pages/                    Dashboard, project workspace tabs, global inbox, search
@@ -337,6 +338,8 @@ docs/                       Product requirements (PRD.pdf) and UI screenshots
 ## Security and V1 scope
 
 - **Zero-auth single user.** This is the V1 decision from the PRD. Anyone who can reach the deployed URL can read and write data. For personal use, keep the URL private or put Cloudflare Access in front of it. Start a new project or add authentication before you open it to a team or the public.
+- Writes are protected against cross-site requests: JSON routes require `Content-Type: application/json` (uploads use multipart), and any mutating request with a cross-site `Origin` or `Sec-Fetch-Site` header gets `403`. Non-browser clients that send no `Origin` header still work.
+- API responses send `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy` headers. `public/_headers` adds the same baseline headers to static assets on Cloudflare.
 - Uploads are limited to 10 MB. Stored files are served with `X-Content-Type-Options: nosniff`; only images and PDFs are served with their own content type, everything else is served as plain text.
 - There is no telemetry, no analytics, and no third-party runtime service. Fonts and assets are self-hosted.
 
@@ -351,7 +354,8 @@ docs/                       Product requirements (PRD.pdf) and UI screenshots
 | Default board columns | Backlog, Next up, In progress, Testing, Done. Fully editable. |
 | Upload limit | 10 MB per file (images, PDF, text, code, Markdown). |
 | Exports | JSON backup, Markdown zip, and a copy-ready AI brief. |
-| Hosting | Cloudflare Workers + D1 + R2 in one deployable unit. |
+| Hosting | Cloudflare Workers + D1 + R2 in one deployable unit. DevPad targets Cloudflare, so the optional Docker Compose path from the PRD is not included. |
+| Environment variables | None required. `.env.example` lists the one optional variable for non-interactive deploys. |
 
 ---
 

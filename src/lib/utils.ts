@@ -5,8 +5,6 @@ export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
 
-const DAY_MS = 86_400_000;
-
 export function formatRelative(iso: string, now = Date.now()): string {
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return "";
@@ -46,12 +44,6 @@ export function todayIso(): string {
   return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
 }
 
-export function addDaysIso(day: string, days: number): string {
-  const base = dayToMs(day);
-  if (Number.isNaN(base)) return day;
-  return msToDay(base + days * DAY_MS);
-}
-
 export function formatDay(day: string | null | undefined): string {
   if (!day) return "No date";
   const ms = dayToMs(day);
@@ -66,21 +58,11 @@ export function formatDay(day: string | null | undefined): string {
   });
 }
 
-export function formatDateLong(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
-
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function pluralize(count: number, singular: string, plural?: string): string {
-  return `${count} ${count === 1 ? singular : (plural ?? `${singular}s`)}`;
 }
 
 export function hostnameOf(url: string): string {

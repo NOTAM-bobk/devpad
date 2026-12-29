@@ -18,14 +18,14 @@
   --accent-strong: #7c4e00;
   --accent-soft: rgba(240, 176, 46, 0.2);
   --on-accent: #221703;
-  --success: #1d876e;
-  --success-soft: rgba(29, 135, 110, 0.13);
-  --info: #2c6fca;
-  --info-soft: rgba(44, 111, 202, 0.12);
-  --violet: #6b4fd6;
-  --violet-soft: rgba(107, 79, 214, 0.12);
-  --danger: #bf3b30;
-  --danger-soft: rgba(191, 59, 48, 0.11);
+  --success: #15705c;
+  --success-soft: rgba(21, 112, 92, 0.13);
+  --info: #1f5ab0;
+  --info-soft: rgba(31, 90, 176, 0.12);
+  --violet: #5c40c8;
+  --violet-soft: rgba(92, 64, 200, 0.12);
+  --danger: #b02a20;
+  --danger-soft: rgba(176, 42, 32, 0.11);
 }
 
 .dark {

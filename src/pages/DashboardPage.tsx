@@ -37,7 +37,7 @@ import { useDocumentTitle } from "../hooks/use-debounced-value";
 import { exportUrl } from "../lib/api";
 import { useCreateSampleProject, useDeleteProject, useUpdateProject } from "../lib/mutations";
 import { useProjects } from "../lib/queries";
-import { cn, formatRelative, MOD_KEY, triggerDownload } from "../lib/utils";
+import { cn, formatRelative, triggerDownload } from "../lib/utils";
 
 type FilterKey = "active" | "idea" | "building" | "paused" | "shipped" | "archived";
 type SortKey = "updated" | "name" | "progress";
@@ -209,7 +209,7 @@ export function DashboardPage() {
                 <Search aria-hidden="true" />
                 <span className="flex-1">Search everything</span>
                 <span className="hidden items-center gap-0.5 font-mono text-[10px] text-text-3 sm:flex">
-                  {MOD_KEY}K
+                  /
                 </span>
               </Link>
             </Button>
