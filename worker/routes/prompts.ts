@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { one, run, touchProject } from "../lib/db";
-import { ApiError, notFound, parseJson } from "../lib/http";
+import { ApiError, clientIdField, notFound, parseJson } from "../lib/http";
 import { mapPrompt, type PromptRow } from "../lib/mappers";
 import { cleanTagList, newId, nowIso } from "../lib/util";
 import { getProject } from "../lib/workspace";
@@ -9,6 +9,7 @@ import { getProject } from "../lib/workspace";
 const prompts = new Hono<{ Bindings: Env }>();
 
 const createSchema = z.object({
+  id: clientIdField,
   title: z.string().trim().min(1, "Give the prompt a title.").max(140, "Keep the title under 140 characters."),
   body: z.string().max(60000, "Keep the prompt under 60,000 characters.").optional(),
   tags: z.array(z.string()).max(20, "Use 20 tags or fewer.").optional(),
@@ -23,6 +24,7 @@ const updateSchema = z.object({
 });
 
 const versionSchema = z.object({
+  id: clientIdField,
   title: z.string().trim().min(1, "Give the prompt a title.").max(140, "Keep the title under 140 characters.").optional(),
   body: z.string().max(60000, "Keep the prompt under 60,000 characters.").optional(),
   tags: z.array(z.string()).max(20, "Use 20 tags or fewer.").optional(),
@@ -41,7 +43,7 @@ prompts.post("/projects/:projectId/prompts", async (c) => {
   if (!project) throw notFound("Project");
 
   const body = await parseJson(c.req.raw, createSchema);
-  const id = newId();
+  const id = body.id ?? newId();
   const timestamp = nowIso();
   await run(
     db,
@@ -116,7 +118,7 @@ prompts.post("/prompts/:id/versions", async (c) => {
     familyRootId,
   );
   const nextVersion = Number(maxRow?.max ?? source.version) + 1;
-  const newPromptId = newId();
+  const newPromptId = body.id ?? newId();
   const timestamp = nowIso();
 
   await run(

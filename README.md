@@ -5,9 +5,9 @@
 [![CI](https://github.com/NOTAM-bobk/devpad/actions/workflows/ci.yml/badge.svg)](https://github.com/NOTAM-bobk/devpad/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-marigold.svg)](LICENSE)
 
-DevPad keeps everything you need while building a side project in one workspace: a quick-capture inbox, a versioned prompt library, a Kanban board with a milestone timeline, a feature idea backlog, nested checklists, and project files. Capture a thought in one second. Turn it into an idea, prompt, card, or task in one click. Export the whole project as Markdown, JSON, or an AI-ready brief.
+DevPad keeps everything you need while building a side project in one workspace: a quick-capture inbox, a versioned prompt library, a Kanban board with a milestone timeline, a feature idea backlog, nested checklists, and project files. Capture a thought in one second. Turn it into an idea, prompt, card, or task in one click. Export the whole project as Markdown, JSON, or an AI-ready brief, and import a backup as a new project.
 
-It runs as a single Cloudflare Worker with D1. One command deploys it to your own Cloudflare account. No servers to manage. No extra services to enable. No accounts for your users in V1.
+It runs as a single Cloudflare Worker with D1, and installs as a **local-first PWA**: after one visit, the app shell, your workspace, and stored files work without a connection. Offline edits queue on the device and sync automatically when you reconnect. One command deploys it to your own Cloudflare account. No servers to manage. No extra services to enable. No accounts for your users in V1.
 
 > Built from the DevPad product requirements document (PRD) for a solo-first project tracker. See [Decisions from the PRD](#decisions-from-the-prd) for how the open questions were resolved.
 
@@ -89,11 +89,24 @@ It runs as a single Cloudflare Worker with D1. One command deploys it to your ow
 - Global search (`/` or the sidebar Search link) across projects, prompts, ideas, cards, checklist items, and inbox notes (including the global inbox), with snippets and highlighted matches.
 - Filter by project and by tag. Type `#tag` in the search box as a shortcut for the tag filter.
 
-### Export
+### Export and import
 
 - **Markdown bundle (.zip)**: one file per section plus the project overview. Good for docs repos and LLM context.
 - **JSON backup**: the full project workspace with a schema version, UUIDs, and ISO timestamps.
 - **AI brief**: a compact Markdown summary of the project for pasting into an AI assistant.
+- Exports are built in the browser from the on-device workspace copy, so they work offline and always match what you see.
+- **Import backup** (dashboard): choose a DevPad JSON backup to add it as a new project with fresh ids and a unique slug. Cards, prompts and versions, ideas, checklists and sub-tasks, inbox notes, and links are restored. Uploaded file bytes are not part of a JSON backup, so file entries are skipped and reported; links and all text are kept.
+
+### Offline-first PWA
+
+- **Install it as an app** from Chrome or Edge (the **Install app** button appears when the browser offers installation), or from Safari on iPhone and iPad via Share → Add to Home Screen. The manifest includes maskable icons and app shortcuts for Inbox and Search.
+- **The app shell is precached** by a custom service worker (`pwa/sw-template.js`): pages, scripts, styles, and fonts load offline, and every client-side route falls back to the cached shell.
+- **Your workspace lives on the device.** Projects, inbox, prompts, cards, ideas, checklists, and links are cached in IndexedDB, so every project opens and searches offline. Stored files (up to 40 per sync, 10 MB each) are prefetched into Cache Storage once you have visited online; previews and downloads then work offline too.
+- **Offline writes are local-first.** Creating, editing, reordering, deleting, uploading files, converting inbox items, and importing backups all work with no connection. Each change is queued in a durable outbox and replayed to the Worker in order when you reconnect. Device-generated ids keep records stable across sync, and a per-mutation id makes retries safe: a request that arrives twice returns the stored result instead of applying twice.
+- **Offline search and export.** Search runs against the on-device workspace, and Markdown zip, JSON backup, and AI brief exports are generated offline.
+- **Sync feedback.** A banner shows offline, syncing, waiting, and rejected states. The sidebar (desktop) or header status icon (mobile) opens the **Offline & sync** panel with connection state, pending count, last sync time, saved projects, an install button, and details for any change the server rejected. **Saved on this device** means everything on the device matches the server; queued edits show **waiting to sync** until they are replayed.
+- **How to test offline:** load the deployed app online once, wait for the status to read **Saved on this device**, then turn off network access (or use DevTools → Network → Offline) and reload. Open projects, edit, upload a small file, search, export, then reconnect and press **Sync now** (or wait for the automatic sync on reconnect/focus).
+- **Limits:** the offline cache is per browser and per origin; clearing site data removes the local copy (the server copy stays). Use one device at a time for editing; there is no field-level conflict merge yet. The sample-project loader needs a connection because it generates seed data on the server.
 
 ### Experience
 
@@ -115,7 +128,8 @@ It runs as a single Cloudflare Worker with D1. One command deploys it to your ow
 | Routing | React Router 7 |
 | API | Hono on Cloudflare Workers, zod validation |
 | Storage | Cloudflare D1 (SQLite) for data and uploads (files stored as 256 KiB BLOB chunks) |
-| Export | fflate (zip) |
+| Offline | Web App Manifest, custom service worker (Vite plugin precache), IndexedDB local store, Cache Storage for file bytes, ordered outbox sync |
+| Export | fflate (zip), shared builders used by both the Worker and the browser |
 | Tooling | Cloudflare Vite plugin, `cf` CLI, Vitest with `@cloudflare/vitest-plugin` (API tests run inside workerd against a real D1 binding) |
 | Fonts | Bricolage Grotesque, Instrument Sans, JetBrains Mono (self-hosted via Fontsource) |
 
@@ -199,18 +213,23 @@ Add a repository secret named `CLOUDFLARE_API_TOKEN`, then add a deploy workflow
 ## How it works
 
 ```text
-Browser (React SPA)
-   │  fetch /api/*
+Browser (React SPA + service worker)
+   │  writes → local store (IndexedDB) → outbox → replay when online
+   │  reads  → cache-first when offline, Worker when online
    ▼
 Cloudflare Worker (Hono)
-   ├── /api/*            JSON API, zod validation, export builders
-   └── env.DB  (D1)      projects, board, prompts, ideas, checklists, and
-                         uploaded files (256 KiB BLOB chunks)
+   ├── /api/*            JSON API, zod validation, export + import builders,
+   │                     replay-safe writes (X-DevPad-Mutation-Id)
+   └── env.DB  (D1)      projects, board, prompts, ideas, checklists, links,
+                         uploaded files (256 KiB BLOB chunks), mutations
 Static assets (dist/client) are served by the same Worker; unknown paths fall
 back to index.html so client-side routes work on refresh.
 ```
 
 - `cloudflare.config.ts` sends `/api/*` to the Worker first and serves everything else as static assets with single-page-application fallback.
+- `src/lib/api.ts` is local-first: every read and write goes through the in-browser engine in `src/lib/offline/` (`local-api.ts` applies the change to IndexedDB and returns the matching HTTP request). When online, `sync.ts` replays queued requests in order and refreshes the cache from the Worker; when offline, the same UI keeps working without special cases.
+- Mutations carry an optional client-generated id for new records (accepted by the create/convert/promote/upload routes) and an `X-DevPad-Mutation-Id` header. The Worker stores successful JSON responses in the `mutations` table and replays them on retries; network and 5xx failures keep the queue, while permanent 4xx rejections are removed and shown in the sync panel so one bad edit cannot block the rest.
+- The service worker (`pwa/sw-template.js`, emitted as `/sw.js` by a small plugin in `vite.config.ts`) precaches the built shell and hashed assets, serves navigations network-first with a cached shell fallback, serves stored files from Cache Storage first, and ignores other `/api/*` requests so the app's local-first layer handles them. Registration and the install prompt live in `src/lib/pwa.ts` and only register in production builds.
 - The Worker applies the schema lazily once per isolate (`ensureSchema`) so fresh deployments and fresh local states just work.
 - Deletes clean up related data and stored file chunks through SQL foreign keys (`ON DELETE CASCADE`) plus explicit deletes, so removing a file or a project leaves nothing behind.
 - Progress is computed on the server: board cards in columns marked "done" plus checked checklist items, over the total of active cards and checklist items.
@@ -234,6 +253,7 @@ Every record uses a UUID text id and ISO-8601 UTC timestamps (`created_at`, `upd
 | `checklist_items` | `checklist_id`, `parent_id` (nullable for sub-tasks), `label`, `is_done`, `sort_order` |
 | `resources` | `project_id`, `kind` (`file` or `link`), `title`, `url_or_path`, `mime_type`, `size_bytes` |
 | `file_chunks` | `resource_id`, `idx`, `data` (BLOB; uploaded files in 256 KiB chunks) |
+| `mutations` | `id` (client mutation id), `status`, `response` (cached JSON), `created_at` for replay-safe offline writes |
 
 Lists such as tags and tech stack are stored as JSON arrays in text columns.
 
@@ -256,7 +276,7 @@ All routes live under `/api`. Errors use `{ "error": { "message": "..." } }`.
 | `POST /api/inbox` | Quick capture (optional `project_id`) |
 | `PATCH /api/inbox/:id` | Edit a capture |
 | `DELETE /api/inbox/:id` | Delete a capture |
-| `POST /api/inbox/:id/convert` | Convert to `idea`, `prompt`, `card`, or `checklist_item` |
+| `POST /api/inbox/:id/convert` | Convert to `idea`, `prompt`, `card`, or `checklist` (optional result ids such as `prompt_id`, `card_id`, `idea_id`, `new_checklist_id`, `checklist_item_id`) |
 | `POST /api/projects/:projectId/prompts` | Create a prompt |
 | `PATCH /api/prompts/:id` | Edit a prompt |
 | `POST /api/prompts/:id/versions` | Save a new version of a prompt |
@@ -291,6 +311,9 @@ All routes live under `/api`. Errors use `{ "error": { "message": "..." } }`.
 | `GET /api/resources/:id/file` | Serve a stored file (`?download=1` forces download) |
 | `GET /api/search?q=&project_id=&tag=` | Search across all entity types |
 | `GET /api/projects/:id/export?format=json\|zip\|brief` | JSON backup, Markdown zip, or AI brief |
+| `POST /api/import` | Import a JSON backup (`devpad.export.v1` or `devpad.import.v1`) as a new project |
+
+Offline and API clients can send an optional client-supplied `id` when creating projects, columns, milestones, cards, prompts (and versions), prompt families, ideas, checklists, checklist items, inbox items, links, conversions, promotions, and uploads (multipart field `id`). Mutating requests may send `X-DevPad-Mutation-Id: <8–80 chars>`; a repeated id returns the stored response with `X-DevPad-Replay: 1` instead of writing twice.
 
 ---
 
@@ -300,6 +323,7 @@ All routes live under `/api`. Errors use `{ "error": { "message": "..." } }`.
 | --- | --- |
 | `Ctrl/⌘ K` | Open quick capture |
 | `/` | Open search (when not typing in a field) |
+| `?` | Open the keyboard shortcut list (when not typing in a field) |
 | `Enter` | Add an item in inline composers (cards, tasks, inbox) |
 | `Esc` | Close dialogs and popovers |
 | `Tab`, arrows, `Space` | Move cards and checklist items with the keyboard on their drag handles or reorder buttons |
@@ -316,6 +340,10 @@ npm run build
 
 `tests/api.test.ts` runs a full workflow inside workerd with a real local D1 binding: create a project, capture and convert inbox items, save prompt versions, manage board columns, cards, and milestones, promote an idea, nest and reorder checklist items, upload, preview, and download files, search, export JSON, Markdown zip, and the AI brief, then delete the project. It uploads and downloads a 10 MB file to cover the chunked storage, checks that larger files are rejected, checks that deleting a file or project removes its stored chunks, and checks that a file with missing or mismatched stored data returns a clear error instead of a broken download. It also checks that non-JSON and cross-site writes are rejected (415 and 403), that the API sends baseline security headers, and that search covers the global inbox and `#tag` filters.
 
+The second test covers offline sync primitives: device-supplied ids for projects, columns, inbox conversions, prompt versions, ideas, promoted cards, milestones, checklists, nested items, links, and uploads; replaying the same `X-DevPad-Mutation-Id` returns the stored response without a duplicate; JSON export → import as a new project with remapped ids, unique slug, and skipped file entries; and envelope import (used by queued offline imports) preserves ids, nested checklist item ids, prompt version parents, and card/idea links.
+
+For the offline/PWA flow itself, test in a production build (`npm run build && npm run preview`, or the deployed site) because the service worker is only registered in production. Load online once, wait for **Saved on this device**, then use DevTools offline mode: reload, edit, upload, search, export, reconnect, and press **Sync now**.
+
 ---
 
 ## Project structure
@@ -323,20 +351,27 @@ npm run build
 ```text
 cloudflare.config.ts        Worker, assets, and D1 binding (cf config)
 worker/
-  index.ts                  Hono app and route mounting
+  index.ts                  Hono app, CSRF guard, replay-safe mutation middleware, route mounting
   schema.ts                 D1 schema and lazy ensureSchema
   routes/                   projects, inbox, prompts, roadmap, ideas,
-                            checklists, resources, search, export
+                            checklists, resources, search, export, import
   lib/                      db helpers, file chunk store, mappers, validation,
-                            export builders, sample project data
-public/                     Favicon and static response headers (_headers)
-shared/types.ts             Types shared by the Worker and the SPA
+                            sample project data
+shared/
+  types.ts                  Types shared by the Worker and the SPA
+  export.ts                 JSON, Markdown zip, and AI brief builders (Worker + browser)
+  import.ts                 Backup parser/normalizer with id remapping (Worker + browser)
+pwa/sw-template.js         Service worker source (precache list injected at build time)
+public/                     Favicon, PWA manifest and icons, static headers (_headers)
 src/
   pages/                    Dashboard, project workspace tabs, global inbox, search
-  components/               Layout, board, timeline, dialogs, prompt viewer, UI kit
-  lib/                      API client, queries, optimistic mutations, utilities
-  hooks/                    Theme, debounced value
-tests/api.test.ts           End-to-end API test in workerd
+  components/               Layout, board, timeline, dialogs, prompt viewer,
+                            OfflineCenter, ShortcutsDialog, UI kit
+  lib/                      Local-first API client, queries, optimistic mutations, utilities
+  lib/offline/              IndexedDB store, local API engine, sync engine, file cache
+  lib/pwa.ts                Service worker registration and install prompt state
+  hooks/                    Theme, debounced value, offline/PWA hooks, blob URLs
+tests/api.test.ts           End-to-end API and sync-primitive tests in workerd
 migrations/0001_init.sql    Reference schema
 docs/                       Product requirements (PRD.pdf) and UI screenshots
 .github/workflows/ci.yml    Typecheck, test, build on push and pull request
@@ -347,10 +382,11 @@ docs/                       Product requirements (PRD.pdf) and UI screenshots
 ## Security and V1 scope
 
 - **Zero-auth single user.** This is the V1 decision from the PRD. Anyone who can reach the deployed URL can read and write data. For personal use, keep the URL private or put Cloudflare Access in front of it. Start a new project or add authentication before you open it to a team or the public.
-- Writes are protected against cross-site requests: JSON routes require `Content-Type: application/json` (uploads use multipart), and any mutating request with a cross-site `Origin` or `Sec-Fetch-Site` header gets `403`. Non-browser clients that send no `Origin` header still work.
+- Writes are protected against cross-site requests: JSON routes require `Content-Type: application/json` (uploads use multipart), and mutating requests with a cross-site `Sec-Fetch-Site` header get `403`. When `Sec-Fetch-Site` is absent (older clients), a present `Origin` is compared with the request host (and `X-Forwarded-Host`) instead. Non-browser clients that send neither header still work. The service worker never handles non-GET requests.
 - API responses send `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy` headers. `public/_headers` adds the same baseline headers to static assets on Cloudflare.
 - Uploads are limited to 10 MB. Files are stored as 256 KiB chunks in D1 and served with `X-Content-Type-Options: nosniff`; only images and PDFs are served with their own content type, everything else is served as plain text.
 - There is no telemetry, no analytics, and no third-party runtime service. Fonts and assets are self-hosted.
+- Offline data lives in the browser's IndexedDB and Cache Storage for this origin. The service worker only precaches first-party build assets and stored files from `/api/resources/:id/file`; it does not cache other API responses or cross-origin requests. Purging site data signs the device out of its local copy without affecting the server copy.
 
 ---
 
@@ -372,10 +408,10 @@ docs/                       Product requirements (PRD.pdf) and UI screenshots
 
 - Authentication and shared workspaces
 - An MCP server that exposes projects, prompts, and cards to AI coding tools
-- Import from the JSON backup
 - File attachments on cards and prompts
 - Recurring reminders and due dates
-- PWA install and offline capture
+- Conflict resolution and background sync for edits made on two devices at once
+- Full-workspace backup (all projects in one file), beyond per-project JSON import
 
 ---
 

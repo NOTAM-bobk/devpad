@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { EFFORTS, PRIORITIES } from "../../shared/types";
 import { all, one, run, touchProject } from "../lib/db";
-import { ApiError, notFound, parseJson } from "../lib/http";
+import { ApiError, clientIdField, notFound, parseJson } from "../lib/http";
 import { mapCard, mapIdea, type CardRow, type ColumnRow, type IdeaRow, type MilestoneRow } from "../lib/mappers";
 import { newId, nowIso } from "../lib/util";
 import { getProject } from "../lib/workspace";
@@ -10,6 +10,7 @@ import { getProject } from "../lib/workspace";
 const ideas = new Hono<{ Bindings: Env }>();
 
 const createSchema = z.object({
+  id: clientIdField,
   title: z.string().trim().min(1, "Give the idea a title.").max(160, "Keep the title under 160 characters."),
   description_md: z.string().max(20000, "Keep the notes under 20,000 characters.").optional(),
   priority: z.enum(PRIORITIES).optional(),
@@ -27,6 +28,7 @@ const updateSchema = z.object({
 const promoteSchema = z.object({
   column_id: z.string().optional(),
   milestone_id: z.string().nullable().optional(),
+  card_id: clientIdField,
 });
 
 async function getIdea(db: D1Database, id: string) {
@@ -41,7 +43,7 @@ ideas.post("/projects/:projectId/ideas", async (c) => {
   if (!project) throw notFound("Project");
 
   const body = await parseJson(c.req.raw, createSchema);
-  const id = newId();
+  const id = body.id ?? newId();
   const timestamp = nowIso();
   await run(
     db,
@@ -162,7 +164,7 @@ ideas.post("/ideas/:id/promote", async (c) => {
     "SELECT COALESCE(MAX(position), 0) AS max FROM kanban_cards WHERE column_id = ?",
     column.id,
   );
-  const cardId = newId();
+  const cardId = body.card_id ?? newId();
   const timestamp = nowIso();
   const tags = idea.priority === "must" ? ["must-have"] : [];
 

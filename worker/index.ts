@@ -5,6 +5,7 @@ import { ensureSchema } from "./schema";
 import checklists from "./routes/checklists";
 import exporter from "./routes/export";
 import ideas from "./routes/ideas";
+import importer from "./routes/import";
 import inbox from "./routes/inbox";
 import projects from "./routes/projects";
 import prompts from "./routes/prompts";
@@ -32,15 +33,23 @@ app.use("/api/*", async (c, next) => {
   if (MUTATING_METHODS.has(c.req.method)) {
     const origin = c.req.header("origin");
     const fetchSite = c.req.header("sec-fetch-site");
+    // Sec-Fetch-Site is set by the browser and cannot be forged by page script.
+    // Prefer it when present, since reverse proxies may rewrite the URL host.
+    // Fall back to comparing Origin with the request host for older clients.
     let crossSite = false;
-    if (origin) {
+    if (fetchSite) {
+      crossSite = fetchSite !== "same-origin" && fetchSite !== "none";
+    } else if (origin) {
       try {
-        crossSite = new URL(origin).host !== new URL(c.req.url).host;
+        const originHost = new URL(origin).host;
+        const requestHost = new URL(c.req.url).host;
+        const forwardedHost = c.req.header("x-forwarded-host");
+        crossSite = originHost !== requestHost && originHost !== forwardedHost;
       } catch {
         crossSite = true;
       }
     }
-    if (crossSite || (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none")) {
+    if (crossSite) {
       return c.json({ error: { message: "Cross-site requests are not allowed." } }, 403);
     }
   }
@@ -51,6 +60,37 @@ app.use("/api/*", async (c, next) => {
 app.use("/api/*", async (c, next) => {
   await ensureSchema(c.env.DB);
   await next();
+});
+
+// Replay-safe writes: a queued offline edit carries a stable mutation id. If
+// the same edit arrives again after a lost response, return the stored result
+// instead of applying it twice.
+const MUTATION_ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
+app.use("/api/*", async (c, next) => {
+  if (!MUTATING_METHODS.has(c.req.method)) return next();
+  const mutationId = c.req.header("x-devpad-mutation-id");
+  if (!mutationId || !MUTATION_ID_RE.test(mutationId)) return next();
+  const db = c.env.DB;
+  const cached = await db
+    .prepare("SELECT status, response FROM mutations WHERE id = ?")
+    .bind(mutationId)
+    .first<{ status: number; response: string }>();
+  if (cached) {
+    return new Response(cached.response, {
+      status: cached.status,
+      headers: { "Content-Type": "application/json; charset=utf-8", "X-DevPad-Replay": "1" },
+    });
+  }
+  await next();
+  const response = c.res;
+  if (response && response.ok && (response.headers.get("content-type") ?? "").includes("application/json")) {
+    const bodyText = await response.clone().text();
+    await db
+      .prepare("INSERT OR IGNORE INTO mutations (id, status, response, created_at) VALUES (?, ?, ?, ?)")
+      .bind(mutationId, response.status, bodyText, new Date().toISOString())
+      .run()
+      .catch(() => undefined);
+  }
 });
 
 const api = new Hono<{ Bindings: Env }>();
@@ -65,6 +105,7 @@ api.route("/", checklists);
 api.route("/", resources);
 api.route("/", search);
 api.route("/", exporter);
+api.route("/", importer);
 
 app.route("/api", api);
 

@@ -1,12 +1,14 @@
-import { FolderKanban, Inbox, Monitor, Moon, PenLine, Search, Sun } from "lucide-react";
-import { useEffect } from "react";
+import { FolderKanban, Inbox, Keyboard, Monitor, Moon, PenLine, Search, Sun } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, matchPath, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTheme, type ThemePreference } from "../../hooks/use-theme";
 import { useGlobalInbox } from "../../lib/queries";
 import { rememberProject } from "../../lib/recent";
 import { cn, MOD_KEY } from "../../lib/utils";
 import { Wordmark } from "../Logo";
+import { InstallAppButton, OfflineBanner, OfflineStatusControl } from "../OfflineCenter";
 import { useQuickCapture } from "../QuickCapture";
+import { ShortcutsDialog } from "../ShortcutsDialog";
 import { Kbd } from "../ui/badge";
 import { SimpleTooltip } from "../ui/tooltip";
 
@@ -28,6 +30,7 @@ export function AppShell() {
   const { data: globalInbox } = useGlobalInbox();
   const location = useLocation();
   const inboxCount = globalInbox?.length ?? 0;
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -37,6 +40,23 @@ export function AppShell() {
     const match = matchPath("/projects/:projectId/*", location.pathname);
     if (match?.params.projectId) rememberProject(match.params.projectId);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "?" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      ) {
+        return;
+      }
+      event.preventDefault();
+      setShortcutsOpen(true);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return (
     <div className="min-h-dvh">
@@ -102,8 +122,10 @@ export function AppShell() {
           ))}
         </nav>
 
-        <div className="space-y-3 border-t border-border px-4 py-4">
-          <div className="flex items-center justify-between gap-2">
+        <div className="space-y-2.5 border-t border-border px-4 py-4">
+          <OfflineStatusControl variant="sidebar" />
+          <InstallAppButton />
+          <div className="flex items-center justify-between gap-2 pt-0.5">
             <span className="text-xs text-text-3">Theme</span>
             <div
               role="group"
@@ -132,7 +154,14 @@ export function AppShell() {
             </div>
           </div>
           <div className="flex items-center justify-between text-[11px] text-text-3">
-            <span>Free &amp; open source</span>
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen(true)}
+              className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <Keyboard className="size-3.5" aria-hidden="true" />
+              Shortcuts
+            </button>
             <a
               href="https://github.com/NOTAM-bobk/devpad"
               target="_blank"
@@ -156,6 +185,7 @@ export function AppShell() {
           <Wordmark markClassName="size-7" />
         </Link>
         <div className="flex items-center gap-1">
+          <OfflineStatusControl variant="mobile" />
           <Link
             to="/search"
             aria-label="Search"
@@ -180,6 +210,7 @@ export function AppShell() {
 
       <main className="min-h-dvh lg:pl-[236px]">
         <div className="mx-auto w-full max-w-[1320px] px-4 pb-28 pt-5 sm:px-6 sm:pt-7 lg:px-10 lg:pb-16 lg:pt-9">
+          <OfflineBanner />
           <Outlet />
         </div>
       </main>
@@ -228,6 +259,8 @@ export function AppShell() {
           </NavLink>
         ))}
       </nav>
+
+      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </div>
   );
 }

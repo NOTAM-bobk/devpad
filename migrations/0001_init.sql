@@ -134,3 +134,10 @@ CREATE TABLE IF NOT EXISTS file_chunks (
   data BLOB NOT NULL,
   PRIMARY KEY (resource_id, idx)
 );
+
+CREATE TABLE IF NOT EXISTS mutations (
+  id TEXT PRIMARY KEY,
+  status INTEGER NOT NULL,
+  response TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);

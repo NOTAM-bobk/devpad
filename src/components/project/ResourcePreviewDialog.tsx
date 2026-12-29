@@ -1,7 +1,9 @@
 import { Download, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import type { Resource } from "../../../shared/types";
-import { resourceFileUrl } from "../../lib/api";
+import { useResourceBlobUrl } from "../../hooks/use-resource-blob";
+import { downloadResourceFile, getResourceBlob } from "../../lib/offline/files";
 import { formatBytes, formatRelative } from "../../lib/utils";
 import { Markdown } from "../Markdown";
 import { Spinner } from "../ui/badge";
@@ -33,6 +35,9 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
   const [textState, setTextState] = useState<"idle" | "loading" | "error">("idle");
   const [truncated, setTruncated] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [downloading, setDownloading] = useState(false);
+
+  const media = useResourceBlobUrl(resourceId, open && (isImage || isPdf), attempt);
 
   useEffect(() => {
     if (!open || !resourceId || !isText) {
@@ -45,10 +50,9 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
     setText(null);
     setTextState("loading");
     setTruncated(false);
-    fetch(resourceFileUrl(resourceId))
-      .then(async (response) => {
-        if (!response.ok) throw new Error("preview failed");
-        const raw = await response.text();
+    getResourceBlob(resourceId)
+      .then(async (blob) => {
+        const raw = await blob.text();
         if (cancelled) return;
         if (raw.length > PREVIEW_LIMIT) {
           setText(raw.slice(0, PREVIEW_LIMIT));
@@ -65,6 +69,29 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
       cancelled = true;
     };
   }, [open, resourceId, isText, attempt]);
+
+  const retry = () => setAttempt((value) => value + 1);
+
+  const handleDownload = async () => {
+    if (!resource || downloading) return;
+    setDownloading(true);
+    try {
+      await downloadResourceFile(resource);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not download the file.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const retryBlock = (
+    <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border-strong text-sm text-text-2">
+      <p>Could not load the preview.</p>
+      <Button variant="secondary" size="sm" onClick={retry}>
+        Try again
+      </Button>
+    </div>
+  );
 
   return (
     <Dialog open={open} onOpenChange={(next) => (!next ? onOpenChange(false) : undefined)}>
@@ -84,19 +111,37 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
 
             <div className="mt-4">
               {isImage ? (
-                <div className="flex max-h-[62dvh] items-center justify-center overflow-auto rounded-xl border border-border bg-surface-2/40 p-2">
-                  <img
-                    src={resourceFileUrl(resource.id)}
-                    alt={resource.title}
-                    className="max-h-[60dvh] w-auto max-w-full rounded-lg object-contain"
-                  />
-                </div>
+                media.loading ? (
+                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2/40 text-sm text-text-2">
+                    <Spinner />
+                    Loading preview…
+                  </div>
+                ) : media.error || !media.url ? (
+                  retryBlock
+                ) : (
+                  <div className="flex max-h-[62dvh] items-center justify-center overflow-auto rounded-xl border border-border bg-surface-2/40 p-2">
+                    <img
+                      src={media.url}
+                      alt={resource.title}
+                      className="max-h-[60dvh] w-auto max-w-full rounded-lg object-contain"
+                    />
+                  </div>
+                )
               ) : isPdf ? (
-                <iframe
-                  title={resource.title}
-                  src={resourceFileUrl(resource.id)}
-                  className="h-[64dvh] w-full rounded-xl border border-border bg-surface-2/40"
-                />
+                media.loading ? (
+                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2/40 text-sm text-text-2">
+                    <Spinner />
+                    Loading preview…
+                  </div>
+                ) : media.error || !media.url ? (
+                  retryBlock
+                ) : (
+                  <iframe
+                    title={resource.title}
+                    src={media.url}
+                    className="h-[64dvh] w-full rounded-xl border border-border bg-surface-2/40"
+                  />
+                )
               ) : isText ? (
                 textState === "loading" ? (
                   <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2/40 text-sm text-text-2">
@@ -106,7 +151,7 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
                 ) : textState === "error" ? (
                   <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border-strong text-sm text-text-2">
                     <p>Could not load the preview.</p>
-                    <Button variant="secondary" size="sm" onClick={() => setAttempt((value) => value + 1)}>
+                    <Button variant="secondary" size="sm" onClick={retry}>
                       Try again
                     </Button>
                   </div>
@@ -141,18 +186,23 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
                 Close
               </Button>
               {isImage || isPdf ? (
-                <Button variant="secondary" asChild>
-                  <a href={resourceFileUrl(resource.id)} target="_blank" rel="noopener noreferrer">
+                <Button variant="secondary" asChild disabled={!media.url}>
+                  <a
+                    href={media.url ?? "#"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(event) => {
+                      if (!media.url) event.preventDefault();
+                    }}
+                  >
                     <ExternalLink aria-hidden="true" />
                     Open in new tab
                   </a>
                 </Button>
               ) : null}
-              <Button variant="primary" asChild>
-                <a href={resourceFileUrl(resource.id, true)} download={resource.title}>
-                  <Download aria-hidden="true" />
-                  Download
-                </a>
+              <Button variant="primary" onClick={() => void handleDownload()} disabled={downloading}>
+                <Download aria-hidden="true" />
+                {downloading ? "Preparing…" : "Download"}
               </Button>
             </DialogFooter>
           </>

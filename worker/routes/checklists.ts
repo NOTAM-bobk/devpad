@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { all, one, run, touchProject } from "../lib/db";
-import { ApiError, notFound, parseJson } from "../lib/http";
+import { ApiError, clientIdField, notFound, parseJson } from "../lib/http";
 import {
   mapChecklist,
   mapChecklistItem,
@@ -14,12 +14,14 @@ import { getProject } from "../lib/workspace";
 const checklists = new Hono<{ Bindings: Env }>();
 
 const checklistCreateSchema = z.object({
+  id: clientIdField,
   title: z.string().trim().min(1, "Give the checklist a title.").max(80, "Keep the title under 80 characters."),
 });
 const checklistUpdateSchema = z.object({
   title: z.string().trim().min(1, "Give the checklist a title.").max(80, "Keep the title under 80 characters."),
 });
 const itemCreateSchema = z.object({
+  id: clientIdField,
   label: z.string().trim().min(1, "Write the task text.").max(300, "Keep a task under 300 characters."),
   parent_id: z.string().nullable().optional(),
 });
@@ -47,7 +49,7 @@ checklists.post("/projects/:projectId/checklists", async (c) => {
     "SELECT COALESCE(MAX(position), 0) AS max FROM checklists WHERE project_id = ?",
     projectId,
   );
-  const id = newId();
+  const id = body.id ?? newId();
   const timestamp = nowIso();
   await run(
     db,
@@ -119,7 +121,7 @@ checklists.post("/checklists/:id/items", async (c) => {
         id,
       );
 
-  const itemId = newId();
+  const itemId = body.id ?? newId();
   const timestamp = nowIso();
   await run(
     db,

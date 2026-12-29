@@ -11,6 +11,8 @@ import { Toaster } from "sonner";
 import App from "./App";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { ThemeProvider, useTheme } from "./hooks/use-theme";
+import { initOffline } from "./lib/offline/sync";
+import { initPWA } from "./lib/pwa";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,6 +21,15 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
     },
   },
+});
+
+// Use the Worker when it is reachable, and the on-device store otherwise.
+initPWA();
+void initOffline();
+
+// After a sync completes, refresh mounted views from the local store / server.
+window.addEventListener("devpad:synced", () => {
+  void queryClient.invalidateQueries();
 });
 
 function ThemedToaster() {

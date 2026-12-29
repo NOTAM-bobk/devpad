@@ -12,8 +12,9 @@ import {
   Search,
   SquareKanban,
   Trash2,
+  Upload,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { colorHex, type ProjectSummary } from "../../shared/types";
@@ -34,10 +35,11 @@ import { Progress } from "../components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Skeleton } from "../components/ui/badge";
 import { useDocumentTitle } from "../hooks/use-debounced-value";
-import { exportUrl } from "../lib/api";
+import { api, type ImportResponse } from "../lib/api";
+import { downloadProjectExport } from "../lib/export-client";
 import { useCreateSampleProject, useDeleteProject, useUpdateProject } from "../lib/mutations";
 import { useProjects } from "../lib/queries";
-import { cn, formatRelative, triggerDownload } from "../lib/utils";
+import { cn, formatRelative } from "../lib/utils";
 
 type FilterKey = "active" | "idea" | "building" | "paused" | "shipped" | "archived";
 type SortKey = "updated" | "name" | "progress";
@@ -77,6 +79,8 @@ export function DashboardPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ProjectSummary | null>(null);
   const [deleting, setDeleting] = useState<ProjectSummary | null>(null);
+  const [importing, setImporting] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const state = location.state as { createProject?: boolean } | null;
@@ -137,6 +141,48 @@ export function DashboardPage() {
     });
   };
 
+  const exportJson = async (project: ProjectSummary) => {
+    try {
+      await downloadProjectExport(project.id, "json");
+      toast.success("JSON backup downloaded");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not build the export. Try again.");
+    }
+  };
+
+  const importBackup = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || importing) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("That backup is larger than 5 MB.");
+      return;
+    }
+    setImporting(true);
+    try {
+      let payload: unknown;
+      try {
+        payload = JSON.parse(await file.text());
+      } catch {
+        toast.error("That file is not valid JSON.");
+        return;
+      }
+      const data = await api.post<ImportResponse>("/api/import", payload);
+      const skipped = data.skipped_files;
+      toast.success(`Imported ${data.project.name}`, {
+        description:
+          skipped > 0
+            ? `Uploaded file contents are not in a JSON backup, so ${skipped} file ${skipped === 1 ? "entry was" : "entries were"} skipped. Links and all text were imported.`
+            : "Cards, prompts, ideas, checklists, inbox notes, and links are ready.",
+      });
+      navigate(`/projects/${data.project.id}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not import that backup.");
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const hasProjects = allProjects.length > 0;
   const filtersActive = filter !== "active" || tag !== "all";
 
@@ -151,7 +197,24 @@ export function DashboardPage() {
             Prompts, boards, checklists, and files for everything you are building.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={importInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            aria-label="Import JSON backup"
+            onChange={(event) => void importBackup(event)}
+          />
+          <Button
+            variant="secondary"
+            size="lg"
+            onClick={() => importInputRef.current?.click()}
+            disabled={importing}
+          >
+            <Upload aria-hidden="true" />
+            {importing ? "Importing…" : "Import backup"}
+          </Button>
           <Button variant="primary" size="lg" onClick={openCreate} className="shadow-sm">
             <Plus aria-hidden="true" />
             New project
@@ -358,7 +421,7 @@ export function DashboardPage() {
                       <Pencil aria-hidden="true" />
                       Edit project
                     </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => triggerDownload(exportUrl(project.id, "json"))}>
+                    <DropdownMenuItem onSelect={() => void exportJson(project)}>
                       <Download aria-hidden="true" />
                       Export as JSON
                     </DropdownMenuItem>

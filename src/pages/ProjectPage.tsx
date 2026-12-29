@@ -36,10 +36,11 @@ import { EmptyState } from "../components/ui/empty-state";
 import { Progress } from "../components/ui/progress";
 import { Skeleton } from "../components/ui/badge";
 import { useDocumentTitle } from "../hooks/use-debounced-value";
-import { ApiError, exportUrl } from "../lib/api";
+import { ApiError } from "../lib/api";
+import { downloadProjectExport, getProjectBrief } from "../lib/export-client";
 import { useDeleteProject, useUpdateProject } from "../lib/mutations";
 import { useWorkspace } from "../lib/queries";
-import { cn, copyToClipboard, formatRelative, triggerDownload } from "../lib/utils";
+import { cn, copyToClipboard, formatRelative } from "../lib/utils";
 
 const TABS: Array<{ key: TabKey; label: string; icon: typeof Inbox }> = [
   { key: "inbox", label: "Inbox", icon: Inbox },
@@ -61,6 +62,7 @@ export function ProjectPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [copyingBrief, setCopyingBrief] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   useDocumentTitle(workspace ? workspace.project.name : "Project");
 
@@ -129,12 +131,23 @@ export function ProjectPage() {
     files: counts.resources,
   };
 
+  const handleExport = async (format: "zip" | "json") => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      await downloadProjectExport(project.id, format);
+      toast.success(format === "zip" ? "Markdown bundle downloaded" : "JSON backup downloaded");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not build the export. Try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleCopyBrief = async () => {
     setCopyingBrief(true);
     try {
-      const response = await fetch(exportUrl(project.id, "brief"));
-      if (!response.ok) throw new Error("brief failed");
-      const text = await response.text();
+      const text = await getProjectBrief(project.id);
       const ok = await copyToClipboard(text);
       if (ok) {
         toast.success("Project brief copied", {
@@ -167,17 +180,17 @@ export function ProjectPage() {
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="secondary" size="sm" disabled={copyingBrief}>
+              <Button variant="secondary" size="sm" disabled={copyingBrief || exporting}>
                 <Download aria-hidden="true" />
-                Export
+                {exporting ? "Preparing…" : "Export"}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => triggerDownload(exportUrl(project.id, "zip"))}>
+              <DropdownMenuItem onSelect={() => void handleExport("zip")}>
                 <Download aria-hidden="true" />
                 Markdown bundle (.zip)
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => triggerDownload(exportUrl(project.id, "json"))}>
+              <DropdownMenuItem onSelect={() => void handleExport("json")}>
                 <Download aria-hidden="true" />
                 JSON backup
               </DropdownMenuItem>

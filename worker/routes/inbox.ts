@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { INBOX_HINTS, type InboxHint } from "../../shared/types";
 import { all, one, run, touchProject } from "../lib/db";
-import { ApiError, notFound, parseJson } from "../lib/http";
+import { ApiError, clientIdField, notFound, parseJson } from "../lib/http";
 import { mapChecklist, mapInboxItem, type ChecklistRow, type ColumnRow, type InboxRow } from "../lib/mappers";
 import { firstLineTitle, isHttpUrl, newId, nowIso, truncate } from "../lib/util";
 
@@ -18,6 +18,7 @@ function inferHint(content: string): InboxHint {
 }
 
 const createSchema = z.object({
+  id: clientIdField,
   project_id: z.string().nullable().optional(),
   content: z.string().trim().min(1, "Write something to capture.").max(20000, "Keep a capture under 20,000 characters."),
   item_type_hint: z.enum(INBOX_HINTS).optional(),
@@ -34,6 +35,11 @@ const convertSchema = z.object({
   column_id: z.string().optional(),
   milestone_id: z.string().nullable().optional(),
   checklist_id: z.string().nullable().optional(),
+  new_checklist_id: clientIdField,
+  idea_id: clientIdField,
+  prompt_id: clientIdField,
+  card_id: clientIdField,
+  checklist_item_id: clientIdField,
 });
 
 async function getInboxItem(db: D1Database, id: string) {
@@ -60,7 +66,7 @@ inbox.post("/inbox", async (c) => {
     projectId = null;
   }
 
-  const id = newId();
+  const id = body.id ?? newId();
   const timestamp = nowIso();
   const hint = body.item_type_hint ?? inferHint(body.content);
   await run(
@@ -122,7 +128,7 @@ inbox.post("/inbox/:id/convert", async (c) => {
   let created: unknown;
 
   if (body.type === "idea") {
-    const ideaId = newId();
+    const ideaId = body.idea_id ?? newId();
     await run(
       db,
       `INSERT INTO ideas (id, project_id, title, description_md, priority, effort, status, promoted_card_id, created_at, updated_at)
@@ -136,7 +142,7 @@ inbox.post("/inbox/:id/convert", async (c) => {
     );
     created = { id: ideaId, title };
   } else if (body.type === "prompt") {
-    const promptId = newId();
+    const promptId = body.prompt_id ?? newId();
     await run(
       db,
       `INSERT INTO prompts (id, project_id, title, body, tags, target_tool, version, parent_prompt_id, created_at, updated_at)
@@ -186,7 +192,7 @@ inbox.post("/inbox/:id/convert", async (c) => {
       "SELECT COALESCE(MAX(position), 0) AS max FROM kanban_cards WHERE column_id = ?",
       column.id,
     );
-    const cardId = newId();
+    const cardId = body.card_id ?? newId();
     await run(
       db,
       `INSERT INTO kanban_cards (id, project_id, column_id, milestone_id, title, description_md, position, tags, created_at, updated_at)
@@ -213,6 +219,24 @@ inbox.post("/inbox/:id/convert", async (c) => {
       );
       if (!checklist) throw notFound("Checklist");
       checklistId = checklist.id;
+    } else if (body.new_checklist_id) {
+      const positionRow = await one<{ max: number }>(
+        db,
+        "SELECT COALESCE(MAX(position), 0) AS max FROM checklists WHERE project_id = ?",
+        projectId,
+      );
+      const newChecklistId = body.new_checklist_id;
+      await run(
+        db,
+        "INSERT INTO checklists (id, project_id, title, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+        newChecklistId,
+        projectId,
+        "Tasks",
+        Number(positionRow?.max ?? 0) + 1,
+        timestamp,
+        timestamp,
+      );
+      checklistId = newChecklistId;
     } else {
       const first = await one<ChecklistRow>(
         db,
@@ -247,7 +271,7 @@ inbox.post("/inbox/:id/convert", async (c) => {
       "SELECT COALESCE(MAX(sort_order), 0) AS max FROM checklist_items WHERE checklist_id = ? AND parent_id IS NULL",
       checklistId,
     );
-    const itemId = newId();
+    const itemId = body.checklist_item_id ?? newId();
     const label = truncate(content.replace(/\s+/g, " "), 160);
     await run(
       db,

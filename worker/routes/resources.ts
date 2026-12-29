@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { MAX_UPLOAD_BYTES } from "../../shared/types";
 import { one, run, touchProject } from "../lib/db";
-import { ApiError, notFound, parseJson } from "../lib/http";
+import { ApiError, clientIdField, isClientId, notFound, parseJson } from "../lib/http";
 import { mapResource, type ResourceRow } from "../lib/mappers";
 import { createStoredFile, hasCompleteFile, readFileChunks } from "../lib/file-store";
 import { cleanFileName, isHttpUrl, newId, nowIso } from "../lib/util";
@@ -75,6 +75,7 @@ function resolveFileType(fileName: string, declaredType: string): string | null 
 }
 
 const linkSchema = z.object({
+  id: clientIdField,
   title: z.string().trim().max(160, "Keep the title under 160 characters.").optional(),
   url: z.string().trim().min(1, "Paste a link to save.").max(2000, "That link is too long."),
 });
@@ -110,7 +111,8 @@ resources.post("/projects/:projectId/resources/upload", async (c) => {
     throw new ApiError(415, "Unsupported file type. Upload an image, PDF, text, or code file.");
   }
 
-  const id = newId();
+  const suppliedId = form.get("id");
+  const id = isClientId(suppliedId) ? suppliedId : newId();
   const timestamp = nowIso();
   const bytes = new Uint8Array(await entry.arrayBuffer());
   await createStoredFile(
@@ -132,7 +134,7 @@ resources.post("/projects/:projectId/resources/link", async (c) => {
   const parsed = new URL(body.url);
   const title = body.title && body.title.length > 0 ? body.title : parsed.hostname.replace(/^www\./, "");
 
-  const id = newId();
+  const id = body.id ?? newId();
   const timestamp = nowIso();
   await run(
     db,

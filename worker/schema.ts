@@ -122,6 +122,12 @@ export const SCHEMA_STATEMENTS: string[] = [
     data BLOB NOT NULL,
     PRIMARY KEY (resource_id, idx)
   )`,
+  `CREATE TABLE IF NOT EXISTS mutations (
+    id TEXT PRIMARY KEY,
+    status INTEGER NOT NULL,
+    response TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  )`,
 ];
 
 // Cache the schema check per Worker isolate. Reset on failure so the next request retries.

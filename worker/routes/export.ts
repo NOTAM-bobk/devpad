@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { zipSync, strToU8 } from "fflate";
 import { ApiError, notFound } from "../lib/http";
-import { buildBrief, buildJsonExport, buildMarkdownFiles } from "../lib/export";
+import { buildBrief, buildJsonExport, buildMarkdownFiles } from "../../shared/export";
 import { getWorkspace } from "../lib/workspace";
 
 const exporter = new Hono<{ Bindings: Env }>();

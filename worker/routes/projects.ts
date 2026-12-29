@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { COLOR_KEYS, DEFAULT_COLUMNS, PROJECT_STATUSES } from "../../shared/types";
 import { run } from "../lib/db";
-import { notFound, parseJson } from "../lib/http";
+import { clientIdField, notFound, parseJson } from "../lib/http";
 import { createSampleProject } from "../lib/sample";
 import { uniqueSlug } from "../lib/slug";
 import { cleanTagList, newId, nowIso } from "../lib/util";
@@ -11,6 +11,11 @@ import { getProject, getProjectSummary, getWorkspace, listProjectSummaries } fro
 const projects = new Hono<{ Bindings: Env }>();
 
 const createSchema = z.object({
+  id: clientIdField,
+  column_ids: z
+    .array(z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/))
+    .max(30)
+    .optional(),
   name: z.string().trim().min(1, "Give the project a name.").max(120, "Keep the name under 120 characters."),
   summary: z.string().trim().max(2000, "Keep the summary under 2000 characters.").optional(),
   status: z.enum(PROJECT_STATUSES).optional(),
@@ -36,7 +41,7 @@ projects.get("/projects", async (c) => {
 projects.post("/projects", async (c) => {
   const body = await parseJson(c.req.raw, createSchema);
   const db = c.env.DB;
-  const id = newId();
+  const id = body.id ?? newId();
   const timestamp = nowIso();
   const slug = await uniqueSlug(db, body.name);
 
@@ -61,7 +66,7 @@ projects.post("/projects", async (c) => {
     ...DEFAULT_COLUMNS.map((column, index) =>
       db
         .prepare("INSERT INTO board_columns (id, project_id, name, position, is_done, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-        .bind(newId(), id, column.name, index + 1, column.is_done ? 1 : 0, timestamp),
+        .bind(body.column_ids?.[index] ?? newId(), id, column.name, index + 1, column.is_done ? 1 : 0, timestamp),
     ),
   ];
   await db.batch(statements);

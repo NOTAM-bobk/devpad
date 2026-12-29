@@ -469,4 +469,199 @@ describe("DevPad API", () => {
     expect(remaining.body.projects.length).toBe(1);
     expect(await countChunks(fileResource.id)).toBe(0);
   });
+
+  it("supports offline sync primitives: stable ids, replay-safe writes, and backup import", async () => {
+    const projectId = "offline-sync-proj-001";
+    const columnIds = [
+      "offline-col-backlog",
+      "offline-col-next",
+      "offline-col-doing",
+      "offline-col-testing",
+      "offline-col-done",
+    ];
+    const mutationHeaders = (mutationId: string) => ({
+      "Content-Type": "application/json",
+      "X-DevPad-Mutation-Id": mutationId,
+    });
+    const projectPayload = { id: projectId, name: "Offline Sync", column_ids: columnIds };
+
+    // Device-created ids are kept, including default column ids.
+    const created = await call("/api/projects", {
+      method: "POST",
+      headers: mutationHeaders("offline-mut-project-1"),
+      body: JSON.stringify(projectPayload),
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.project.id).toBe(projectId);
+    expect(created.body.project.slug).toBe("offline-sync");
+    const workspace = await call(`/api/projects/${projectId}`);
+    expect(workspace.body.columns.map((column: JsonResponse) => column.id)).toEqual(columnIds);
+
+    // Replaying the same mutation id returns the stored response without a duplicate.
+    const replayRes = await SELF.fetch(`${BASE}/api/projects`, {
+      method: "POST",
+      headers: mutationHeaders("offline-mut-project-1"),
+      body: JSON.stringify(projectPayload),
+    });
+    expect(replayRes.status).toBe(201);
+    expect(replayRes.headers.get("x-devpad-replay")).toBe("1");
+    const replayBody = (await replayRes.json()) as JsonResponse;
+    expect(replayBody.project.id).toBe(projectId);
+    const listAfterReplay = await call("/api/projects");
+    expect(listAfterReplay.body.projects.filter((p: JsonResponse) => p.id === projectId)).toHaveLength(1);
+
+    // Inbox captures keep their device id, and conversion uses the device id of the result.
+    const inbox = await post("/api/inbox", {
+      id: "offline-inbox-0001",
+      project_id: projectId,
+      content: "Draft launch prompt",
+    });
+    expect(inbox.status).toBe(201);
+    expect(inbox.body.item.id).toBe("offline-inbox-0001");
+    const converted = await post("/api/inbox/offline-inbox-0001/convert", {
+      type: "prompt",
+      project_id: projectId,
+      prompt_id: "offline-prompt-0001",
+    });
+    expect(converted.status).toBe(200);
+    expect(converted.body.converted.id).toBe("offline-prompt-0001");
+
+    const version = await post("/api/prompts/offline-prompt-0001/versions", {
+      id: "offline-prompt-0002",
+      body: "{{topic}} v2",
+    });
+    expect(version.status).toBe(201);
+    expect(version.body.prompt.id).toBe("offline-prompt-0002");
+    expect(version.body.prompt.parent_prompt_id).toBe("offline-prompt-0001");
+
+    const idea = await post(`/api/projects/${projectId}/ideas`, {
+      id: "offline-idea-0001",
+      title: "Offline idea",
+      priority: "must",
+      effort: "S",
+    });
+    expect(idea.status).toBe(201);
+    expect(idea.body.idea.id).toBe("offline-idea-0001");
+    const promoted = await post("/api/ideas/offline-idea-0001/promote", { card_id: "offline-card-0001" });
+    expect(promoted.status).toBe(201);
+    expect(promoted.body.card.id).toBe("offline-card-0001");
+
+    const milestone = await post(`/api/projects/${projectId}/milestones`, {
+      id: "offline-milestone-0001",
+      title: "Alpha",
+      start_date: "2026-12-01",
+      target_date: "2026-12-31",
+    });
+    expect(milestone.status).toBe(201);
+    expect(milestone.body.milestone.id).toBe("offline-milestone-0001");
+
+    const checklist = await post(`/api/projects/${projectId}/checklists`, {
+      id: "offline-checklist-0001",
+      title: "Ship list",
+    });
+    expect(checklist.status).toBe(201);
+    expect(checklist.body.checklist.id).toBe("offline-checklist-0001");
+    const item = await post("/api/checklists/offline-checklist-0001/items", {
+      id: "offline-item-0001",
+      label: "Write docs",
+    });
+    expect(item.status).toBe(201);
+    const subItem = await post("/api/checklists/offline-checklist-0001/items", {
+      id: "offline-item-0002",
+      label: "Add screenshots",
+      parent_id: "offline-item-0001",
+    });
+    expect(subItem.status).toBe(201);
+    expect(subItem.body.item.parent_id).toBe("offline-item-0001");
+
+    const link = await post(`/api/projects/${projectId}/resources/link`, {
+      id: "offline-link-0001",
+      title: "Spec",
+      url: "https://example.com/spec",
+    });
+    expect(link.status).toBe(201);
+    expect(link.body.resource.id).toBe("offline-link-0001");
+
+    const uploadForm = new FormData();
+    uploadForm.append("id", "offline-file-0001");
+    uploadForm.append("file", new File(["# Offline notes"], "offline-notes.md", { type: "text/markdown" }));
+    const uploadRes = await SELF.fetch(`${BASE}/api/projects/${projectId}/resources/upload`, {
+      method: "POST",
+      body: uploadForm,
+    });
+    expect(uploadRes.status).toBe(201);
+    const uploaded = (await uploadRes.json()) as JsonResponse;
+    expect(uploaded.resource.id).toBe("offline-file-0001");
+    const fileCheck = await SELF.fetch(`${BASE}/api/resources/offline-file-0001/file`);
+    expect(await fileCheck.text()).toContain("Offline notes");
+
+    // Export a backup, then import it as a new project with freshly mapped ids.
+    const backup = (await call(`/api/projects/${projectId}/export?format=json`)).body;
+    expect(backup.schema).toBe("devpad.export.v1");
+    const imported = await call("/api/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(backup),
+    });
+    expect(imported.status).toBe(201);
+    const importedId = imported.body.project.id as string;
+    expect(importedId).not.toBe(projectId);
+    expect(imported.body.project.slug).toBe("offline-sync-2");
+    expect(imported.body.imported.prompts).toBe(2);
+    expect(imported.body.imported.cards).toBe(1);
+    expect(imported.body.imported.checklist_items).toBe(2);
+    expect(imported.body.imported.links).toBe(1);
+    expect(imported.body.skipped_files).toBe(1);
+    const importedWs = await call(`/api/projects/${importedId}`);
+    expect(importedWs.body.prompts.map((entry: JsonResponse) => entry.id)).not.toContain("offline-prompt-0001");
+    expect(importedWs.body.resources.every((entry: JsonResponse) => entry.kind === "link")).toBe(true);
+
+    // A queued offline import uses the import envelope, which preserves device ids.
+    await call(`/api/projects/${projectId}`, { method: "DELETE" });
+    const envelope = {
+      ...backup,
+      schema: "devpad.import.v1",
+      project: { ...backup.project, name: "Offline Sync Envelope", slug: "offline-sync-envelope" },
+    };
+    const envelopeBody = JSON.stringify(envelope);
+    const envelopeRes = await call("/api/import", {
+      method: "POST",
+      headers: mutationHeaders("offline-mut-import-envelope-1"),
+      body: envelopeBody,
+    });
+    expect(envelopeRes.status).toBe(201);
+    expect(envelopeRes.body.project.id).toBe(projectId);
+    expect(envelopeRes.body.project.slug).toBe("offline-sync-envelope");
+    const envelopeReplay = await SELF.fetch(`${BASE}/api/import`, {
+      method: "POST",
+      headers: mutationHeaders("offline-mut-import-envelope-1"),
+      body: envelopeBody,
+    });
+    expect(envelopeReplay.headers.get("x-devpad-replay")).toBe("1");
+    const envelopeWs = await call(`/api/projects/${projectId}`);
+    expect(envelopeWs.body.prompts.map((entry: JsonResponse) => entry.id).sort()).toEqual([
+      "offline-prompt-0001",
+      "offline-prompt-0002",
+    ]);
+    expect(envelopeWs.body.cards.map((entry: JsonResponse) => entry.id)).toEqual(["offline-card-0001"]);
+    expect(envelopeWs.body.checklists[0].items).toHaveLength(1);
+    expect(envelopeWs.body.checklists[0].items[0].id).toBe("offline-item-0001");
+    expect(envelopeWs.body.checklists[0].items[0].children.map((entry: JsonResponse) => entry.id)).toEqual([
+      "offline-item-0002",
+    ]);
+    expect(envelopeWs.body.resources.map((entry: JsonResponse) => entry.id)).toEqual(["offline-link-0001"]);
+
+    // Invalid backups are rejected with a clear message.
+    const badImport = await call("/api/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hello: "world" }),
+    });
+    expect(badImport.status).toBe(400);
+    expect(String(badImport.body.error.message)).toContain("DevPad backup");
+
+    // Clean up the projects created by this test.
+    await call(`/api/projects/${importedId}`, { method: "DELETE" });
+    await call(`/api/projects/${projectId}`, { method: "DELETE" });
+  });
 });

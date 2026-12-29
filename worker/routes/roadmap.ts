@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { all, one, run, touchProject } from "../lib/db";
-import { ApiError, emptyToNull, notFound, parseJson } from "../lib/http";
+import { ApiError, clientIdField, emptyToNull, notFound, parseJson } from "../lib/http";
 import { mapCard, mapColumn, mapMilestone, type CardRow, type ColumnRow, type MilestoneRow } from "../lib/mappers";
 import { cleanTagList, isValidDateOnly, newId, nowIso } from "../lib/util";
 import { getProject } from "../lib/workspace";
@@ -16,6 +16,7 @@ const dateField = z
   .optional();
 
 const columnCreateSchema = z.object({
+  id: clientIdField,
   name: z.string().trim().min(1, "Give the column a name.").max(40, "Keep the column name under 40 characters."),
 });
 const columnUpdateSchema = z.object({
@@ -25,6 +26,7 @@ const columnUpdateSchema = z.object({
 const moveSchema = z.object({ direction: z.enum(["left", "right", "up", "down"]) });
 
 const milestoneCreateSchema = z.object({
+  id: clientIdField,
   title: z.string().trim().min(1, "Give the milestone a title.").max(80, "Keep the title under 80 characters."),
   description: z.string().trim().max(2000, "Keep the description under 2000 characters.").optional(),
   start_date: dateField,
@@ -39,6 +41,7 @@ const milestoneUpdateSchema = z.object({
 const orderSchema = z.object({ ids: z.array(z.string()).max(200) });
 
 const cardCreateSchema = z.object({
+  id: clientIdField,
   title: z.string().trim().min(1, "Give the card a title.").max(160, "Keep the title under 160 characters."),
   description_md: z.string().max(20000, "Keep the description under 20,000 characters.").optional(),
   column_id: z.string().optional(),
@@ -96,7 +99,7 @@ roadmap.post("/projects/:projectId/columns", async (c) => {
     "SELECT COALESCE(MAX(position), 0) AS max FROM board_columns WHERE project_id = ?",
     projectId,
   );
-  const id = newId();
+  const id = body.id ?? newId();
   const timestamp = nowIso();
   await run(
     db,
@@ -207,7 +210,7 @@ roadmap.post("/projects/:projectId/milestones", async (c) => {
     "SELECT COALESCE(MAX(sort_order), 0) AS max FROM milestones WHERE project_id = ?",
     projectId,
   );
-  const id = newId();
+  const id = body.id ?? newId();
   const timestamp = nowIso();
   await run(
     db,
@@ -337,7 +340,7 @@ roadmap.post("/projects/:projectId/cards", async (c) => {
     "SELECT COALESCE(MAX(position), 0) AS max FROM kanban_cards WHERE column_id = ?",
     columnId,
   );
-  const id = newId();
+  const id = body.id ?? newId();
   const timestamp = nowIso();
   await run(
     db,

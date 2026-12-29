@@ -12,6 +12,19 @@ export class ApiError extends Error {
 
 export const notFound = (what: string): ApiError => new ApiError(404, `${what} not found. It may have been deleted.`);
 
+/** Optional client-supplied id. Offline edits generate ids on the device and send them on sync. */
+export const clientIdField = z
+  .string()
+  .trim()
+  .min(6, "Use a valid id.")
+  .max(80, "Use a valid id.")
+  .regex(/^[A-Za-z0-9_-]+$/, "Use a valid id.")
+  .optional();
+
+export function isClientId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{6,80}$/.test(value);
+}
+
 export async function parseJson<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().includes("application/json")) {

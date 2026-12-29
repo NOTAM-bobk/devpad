@@ -33,7 +33,8 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { EmptyState } from "../../components/ui/empty-state";
 import { Field, Input } from "../../components/ui/input";
-import { resourceFileUrl } from "../../lib/api";
+import { useResourceBlobUrl } from "../../hooks/use-resource-blob";
+import { downloadResourceFile } from "../../lib/offline/files";
 import { useAddLink, useDeleteResource, useUpdateResource, useUploadResource } from "../../lib/workspace-mutations";
 import {
   cn,
@@ -138,6 +139,14 @@ export function FilesTab() {
     else toast.error("Could not copy the link.");
   };
 
+  const downloadFile = async (resource: Resource) => {
+    try {
+      await downloadResourceFile(resource);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not download the file.");
+    }
+  };
+
   return (
     <div
       onDragOver={onDragOver}
@@ -238,12 +247,7 @@ export function FilesTab() {
                 >
                   {isImage ? (
                     <div className="h-36 overflow-hidden border-b border-border bg-surface-2/60">
-                      <img
-                        src={resourceFileUrl(resource.id)}
-                        alt=""
-                        loading="lazy"
-                        className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
+                      <ResourceThumb resourceId={resource.id} title={resource.title} />
                     </div>
                   ) : null}
 
@@ -315,17 +319,7 @@ export function FilesTab() {
                                 <Eye aria-hidden="true" />
                                 Preview
                               </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onSelect={() => {
-                                  const anchor = document.createElement("a");
-                                  anchor.href = resourceFileUrl(resource.id, true);
-                                  anchor.download = resource.title;
-                                  anchor.style.display = "none";
-                                  document.body.appendChild(anchor);
-                                  anchor.click();
-                                  anchor.remove();
-                                }}
-                              >
+                              <DropdownMenuItem onSelect={() => void downloadFile(resource)}>
                                 <Download aria-hidden="true" />
                                 Download
                               </DropdownMenuItem>
@@ -420,6 +414,25 @@ export function FilesTab() {
           setDeleting(null);
         }}
       />
+    </div>
+  );
+}
+
+function ResourceThumb({ resourceId, title }: { resourceId: string; title: string }) {
+  const { url, loading, error } = useResourceBlobUrl(resourceId, true);
+  if (url) {
+    return (
+      <img
+        src={url}
+        alt={title}
+        className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+      />
+    );
+  }
+  return (
+    <div className="flex size-full items-center justify-center text-text-3">
+      {loading ? <Spinner /> : <ImageIcon className="size-5" aria-hidden="true" />}
+      <span className="sr-only">{error ? "Preview unavailable" : "Loading preview"}</span>
     </div>
   );
 }
