@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="DevPad is a free, open-source project tracker for developers and vibe coders. Keep prompts, roadmap, ideas, checklists, and files in one workspace."
+    />
+    <meta name="application-name" content="DevPad" />
+    <meta name="theme-color" content="#0d1212" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f1f4f1" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>DevPad · Project tracker for developers and vibe coders</title>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("devpad-theme");
+          var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var dark = stored === "dark" || ((!stored || stored === "system") && prefersDark);
+          document.documentElement.classList.toggle("dark", dark);
+          document.documentElement.style.colorScheme = dark ? "dark" : "light";
+        } catch (error) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

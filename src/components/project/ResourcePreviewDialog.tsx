@@ -1,0 +1,151 @@
+import { Download, ExternalLink } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { Resource } from "../../../shared/types";
+import { resourceFileUrl } from "../../lib/api";
+import { formatBytes, formatRelative } from "../../lib/utils";
+import { Spinner } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
+
+const PREVIEW_LIMIT = 200_000;
+
+interface ResourcePreviewDialogProps {
+  resource: Resource | null;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePreviewDialogProps) {
+  const open = Boolean(resource);
+  const resourceId = resource?.id ?? null;
+  const isImage = resource?.kind === "file" && resource.mime_type.startsWith("image/");
+  const isPdf = resource?.kind === "file" && resource.mime_type === "application/pdf";
+  const isText =
+    resource?.kind === "file" &&
+    (resource.mime_type.startsWith("text/") || resource.mime_type === "application/json");
+
+  const [text, setText] = useState<string | null>(null);
+  const [textState, setTextState] = useState<"idle" | "loading" | "error">("idle");
+  const [truncated, setTruncated] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!open || !resourceId || !isText) {
+      setText(null);
+      setTextState("idle");
+      setTruncated(false);
+      return;
+    }
+    let cancelled = false;
+    setText(null);
+    setTextState("loading");
+    setTruncated(false);
+    fetch(resourceFileUrl(resourceId))
+      .then(async (response) => {
+        if (!response.ok) throw new Error("preview failed");
+        const raw = await response.text();
+        if (cancelled) return;
+        if (raw.length > PREVIEW_LIMIT) {
+          setText(raw.slice(0, PREVIEW_LIMIT));
+          setTruncated(true);
+        } else {
+          setText(raw);
+        }
+        setTextState("idle");
+      })
+      .catch(() => {
+        if (!cancelled) setTextState("error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, resourceId, isText, attempt]);
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => (!next ? onOpenChange(false) : undefined)}>
+      <DialogContent size="xl" className="sm:max-w-3xl">
+        {resource ? (
+          <>
+            <DialogHeader className="pr-14">
+              <DialogTitle className="break-words text-lg">{resource.title}</DialogTitle>
+              <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-3">
+                <span>{isImage ? "Image" : isPdf ? "PDF document" : "Text file"}</span>
+                <span aria-hidden="true">·</span>
+                <span>{formatBytes(resource.size_bytes)}</span>
+                <span aria-hidden="true">·</span>
+                <span>Added {formatRelative(resource.created_at)}</span>
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="mt-4">
+              {isImage ? (
+                <div className="flex max-h-[62dvh] items-center justify-center overflow-auto rounded-xl border border-border bg-surface-2/40 p-2">
+                  <img
+                    src={resourceFileUrl(resource.id)}
+                    alt={resource.title}
+                    className="max-h-[60dvh] w-auto max-w-full rounded-lg object-contain"
+                  />
+                </div>
+              ) : isPdf ? (
+                <iframe
+                  title={resource.title}
+                  src={resourceFileUrl(resource.id)}
+                  className="h-[64dvh] w-full rounded-xl border border-border bg-surface-2/40"
+                />
+              ) : isText ? (
+                textState === "loading" ? (
+                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2/40 text-sm text-text-2">
+                    <Spinner />
+                    Loading preview…
+                  </div>
+                ) : textState === "error" ? (
+                  <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border-strong text-sm text-text-2">
+                    <p>Could not load the preview.</p>
+                    <Button variant="secondary" size="sm" onClick={() => setAttempt((value) => value + 1)}>
+                      Try again
+                    </Button>
+                  </div>
+                ) : (
+                  <div>
+                    <pre className="max-h-[58dvh] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-surface-2/50 p-4 font-mono text-xs leading-relaxed text-text">
+                      {text ?? ""}
+                    </pre>
+                    {truncated ? (
+                      <p className="mt-2 text-xs text-text-3">
+                        Preview cut off after {PREVIEW_LIMIT.toLocaleString("en-US")} characters. Download the file to
+                        read all of it.
+                      </p>
+                    ) : null}
+                  </div>
+                )
+              ) : (
+                <div className="rounded-xl border border-dashed border-border-strong p-6 text-center text-sm text-text-2">
+                  No preview for this file type. Download it to take a look.
+                </div>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button variant="secondary" onClick={() => onOpenChange(false)}>
+                Close
+              </Button>
+              {isImage || isPdf ? (
+                <Button variant="secondary" asChild>
+                  <a href={resourceFileUrl(resource.id)} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink aria-hidden="true" />
+                    Open in new tab
+                  </a>
+                </Button>
+              ) : null}
+              <Button variant="primary" asChild>
+                <a href={resourceFileUrl(resource.id, true)} download={resource.title}>
+                  <Download aria-hidden="true" />
+                  Download
+                </a>
+              </Button>
+            </DialogFooter>
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}

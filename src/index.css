@@ -1,0 +1,422 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --bg: #f1f4f1;
+  --grid-dot: rgba(18, 32, 27, 0.08);
+  --surface: #fbfcfa;
+  --surface-2: #e8eeea;
+  --surface-3: #dde6e0;
+  --border: #d2dcd6;
+  --border-strong: #a9b9b1;
+  --text: #12201b;
+  --text-2: #42544d;
+  --text-3: #5d6f68;
+  --accent: #f0b02e;
+  --accent-strong: #7c4e00;
+  --accent-soft: rgba(240, 176, 46, 0.2);
+  --on-accent: #221703;
+  --success: #1d876e;
+  --success-soft: rgba(29, 135, 110, 0.13);
+  --info: #2c6fca;
+  --info-soft: rgba(44, 111, 202, 0.12);
+  --violet: #6b4fd6;
+  --violet-soft: rgba(107, 79, 214, 0.12);
+  --danger: #bf3b30;
+  --danger-soft: rgba(191, 59, 48, 0.11);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #0d1212;
+  --grid-dot: rgba(237, 242, 237, 0.055);
+  --surface: #141b1b;
+  --surface-2: #1c2525;
+  --surface-3: #253131;
+  --border: #273333;
+  --border-strong: #3e4f4f;
+  --text: #edf2ed;
+  --text-2: #a8b6b0;
+  --text-3: #84948d;
+  --accent: #f2b441;
+  --accent-strong: #f6c463;
+  --accent-soft: rgba(242, 180, 65, 0.14);
+  --on-accent: #211703;
+  --success: #5fd0b2;
+  --success-soft: rgba(95, 208, 178, 0.13);
+  --info: #72b6ff;
+  --info-soft: rgba(114, 182, 255, 0.13);
+  --violet: #a68cfb;
+  --violet-soft: rgba(166, 140, 251, 0.14);
+  --danger: #ff8578;
+  --danger-soft: rgba(255, 133, 120, 0.13);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Instrument Sans Variable", "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--grid-dot) 1px, transparent 1px);
+    background-size: 22px 22px;
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-3);
+    opacity: 1;
+  }
+}
+
+/* Thin, theme-aware scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+}
+
+/* ------------------------------- Radix motion ------------------------------ */
+@keyframes dp-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes dp-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes dp-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes dp-pop-out {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+@keyframes dp-slide-down-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes dp-slide-up-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dp-overlay[data-state="open"] {
+  animation: dp-fade-in 140ms ease-out;
+}
+.dp-overlay[data-state="closed"] {
+  animation: dp-fade-out 110ms ease-in;
+}
+.dp-dialog[data-state="open"] {
+  animation: dp-pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.dp-dialog[data-state="closed"] {
+  animation: dp-pop-out 110ms ease-in;
+}
+.dp-dialog-top[data-state="open"] {
+  animation: dp-slide-down-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.dp-dialog-top[data-state="closed"] {
+  animation: dp-pop-out 100ms ease-in;
+}
+.dp-popover[data-state="open"] {
+  animation: dp-slide-up-in 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* --------------------------------- Skeleton -------------------------------- */
+@keyframes dp-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+.dp-skeleton {
+  border-radius: 0.75rem;
+  background: var(--surface-2);
+  animation: dp-pulse 1.6s ease-in-out infinite;
+}
+
+/* ---------------------------- Markdown (".md") ----------------------------- */
+.md {
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.md > :first-child {
+  margin-top: 0;
+}
+.md > :last-child {
+  margin-bottom: 0;
+}
+.md p {
+  margin: 0.55em 0;
+}
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  margin: 0.95em 0 0.35em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.md h1 {
+  font-size: 1.25rem;
+}
+.md h2 {
+  font-size: 1.1rem;
+}
+.md h3 {
+  font-size: 1rem;
+}
+.md h4 {
+  font-size: 0.9375rem;
+}
+.md ul,
+.md ol {
+  margin: 0.5em 0;
+  padding-left: 1.35rem;
+}
+.md ul {
+  list-style: disc;
+}
+.md ol {
+  list-style: decimal;
+}
+.md li {
+  margin: 0.18em 0;
+}
+.md li::marker {
+  color: var(--text-3);
+}
+.md a {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.md strong {
+  font-weight: 600;
+  color: var(--text);
+}
+.md code {
+  border-radius: 5px;
+  background: var(--surface-2);
+  padding: 0.1em 0.35em;
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+}
+.md pre {
+  margin: 0.7em 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  padding: 0.8rem 1rem;
+  font-size: 0.8rem;
+  line-height: 1.6;
+}
+.md pre code {
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+}
+.md blockquote {
+  margin: 0.6em 0;
+  border-left: 3px solid var(--border-strong);
+  padding-left: 0.8rem;
+  color: var(--text-2);
+}
+.md hr {
+  margin: 1em 0;
+  border-color: var(--border);
+}
+.md table {
+  margin: 0.7em 0;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.md th,
+.md td {
+  border: 1px solid var(--border);
+  padding: 0.35em 0.6em;
+  text-align: left;
+}
+.md th {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.md input[type="checkbox"] {
+  margin-right: 0.45em;
+  accent-color: var(--accent);
+}
+.md img {
+  max-width: 100%;
+  border-radius: 10px;
+}
+
+/* ------------------------- Syntax highlighting (hljs) ---------------------- */
+.hljs-comment,
+.hljs-quote {
+  color: var(--text-3);
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-doctag {
+  color: var(--violet);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition {
+  color: var(--success);
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-attr,
+.hljs-attribute {
+  color: var(--info);
+}
+.hljs-title,
+.hljs-name,
+.hljs-section,
+.hljs-selector-id {
+  color: var(--accent-strong);
+}
+.hljs-type,
+.hljs-built_in,
+.hljs-class .hljs-title {
+  color: var(--info);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 600;
+}
+.hljs-meta,
+.hljs-link {
+  color: var(--text-2);
+}
+
+/* ------------------------------ Reduced motion ----------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Hide scrollbars on horizontal tab strips while keeping them scrollable. */
+.dp-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.dp-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
