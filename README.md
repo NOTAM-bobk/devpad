@@ -7,7 +7,7 @@
 
 DevPad keeps everything you need while building a side project in one workspace: a quick-capture inbox, a versioned prompt library, a Kanban board with a milestone timeline, a feature idea backlog, nested checklists, and project files. Capture a thought in one second. Turn it into an idea, prompt, card, or task in one click. Export the whole project as Markdown, JSON, or an AI-ready brief, and import a backup as a new project.
 
-It runs as a single Cloudflare Worker with D1, and installs as a **local-first PWA**: after one visit, the app shell, your workspace, and stored files work without a connection. Offline edits queue on the device and sync automatically when you reconnect. One command deploys it to your own Cloudflare account. No servers to manage. No extra services to enable. No accounts for your users in V1.
+It runs as a single Cloudflare Worker with a Supabase backend. People sign in with a **username and password**, and their projects, prompts, cards, checklists, notes, links, and files are saved to their account. DevPad is also a **local-first PWA**: after one visit, the app shell, workspace, and stored files work without a connection. Offline edits queue on the device and sync automatically when you reconnect.
 
 > Built from the DevPad product requirements document (PRD) for a solo-first project tracker. See [Decisions from the PRD](#decisions-from-the-prd) for how the open questions were resolved.
 
@@ -15,40 +15,49 @@ It runs as a single Cloudflare Worker with D1, and installs as a **local-first P
 
 ## Screenshots
 
-| Projects dashboard | Kanban board |
+| Sign in / create account | Projects dashboard |
 | --- | --- |
-| ![Projects dashboard](docs/screenshots/dashboard.png) | ![Kanban board](docs/screenshots/board.png) |
+| ![Sign in to DevPad](docs/screenshots/auth.png) | ![Projects dashboard](docs/screenshots/dashboard.png) |
 
-| Milestone timeline | Feature ideas |
+| Kanban board | Milestone timeline |
 | --- | --- |
-| ![Milestone timeline](docs/screenshots/timeline.png) | ![Feature ideas](docs/screenshots/ideas.png) |
+| ![Kanban board](docs/screenshots/board.png) | ![Milestone timeline](docs/screenshots/timeline.png) |
 
 | Prompt library | Checklists |
 | --- | --- |
 | ![Prompt library](docs/screenshots/prompts.png) | ![Checklists](docs/screenshots/checklists.png) |
 
-| Files and resources | Dark theme |
+| Files and resources | Feature ideas |
 | --- | --- |
-| ![Files and resources](docs/screenshots/files.png) | ![Dark theme board](docs/screenshots/board-dark.png) |
+| ![Files and resources](docs/screenshots/files.png) | ![Feature ideas](docs/screenshots/ideas.png) |
 
-| Mobile board | Mobile dashboard |
+| Dark theme | Mobile dashboard |
 | --- | --- |
-| ![Mobile board](docs/screenshots/mobile-board.png) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.png) |
+| ![Dark theme board](docs/screenshots/board-dark.png) | ![Mobile dashboard](docs/screenshots/mobile-dashboard.png) |
 
 ---
 
 ## Features
 
+### Accounts and cloud sync
+
+- **Username and password sign-in.** Create an account from the sign-in screen. Usernames are 3–24 characters (lowercase letters, numbers, underscores); passwords are 8–72 characters.
+- **Every project lives in your account.** Projects, inbox captures, prompts and versions, board columns, cards, milestones, ideas, checklists, nested tasks, links, and files all sync to the signed-in user's private cloud workspace.
+- **Private by account.** Supabase Row Level Security scopes the profile, workspace row, and stored files to their owner. The browser talks only to the DevPad Worker; Supabase keys stay on the server.
+- **Multiple devices.** Sign in from another browser and your workspace is pulled down. Concurrent edits are merged: different projects edited on two devices both stay, newer project edits win, and deleted projects or inbox captures stay deleted through tombstones. Deleted files are removed from cloud storage.
+- **Sign out clears the device.** Waiting changes sync first. Then the on-device copy and cached files are removed. Signing in as another account on the same browser starts from that account's cloud workspace.
+- **Devices with old local data** (from before accounts existed) keep those projects and merge them into the first account that signs in.
+
 ### Projects dashboard
 
 - Create, edit, archive, restore, and delete projects. Each project has a summary, status (`idea`, `building`, `paused`, `shipped`, `archived`), tech stack, and tags.
-- Project cards show live progress (board cards done + checklist items checked), status filter pills, tag filter, sort order, and a search box that opens global search.
-- **Load sample project** seeds a complete demo project ("Water Intake Tracker App") so you can explore every feature in a few seconds.
+- Project cards show live progress (board cards done + checklist items checked), status filter, tag filter, sort order, and a search box that opens global search.
+- **Load sample project** seeds the full demo project ("Water Intake Tracker App"), including its notes file. It works offline and syncs like any other project.
 
 ### Inbox and quick capture
 
 - Global inbox plus a per-project inbox for loose notes.
-- **Quick capture** from anywhere with `Ctrl/⌘ K` (sidebar button, desktop shortcut, or the mobile `+` button). Pick a project or leave it in the global inbox.
+- **Quick capture** from anywhere with `Ctrl/⌘ K` (sidebar button, desktop shortcut, or the mobile capture button). Pick a project or leave it in the global inbox.
 - Convert any capture with one click into an **Idea**, **Prompt**, **Board card**, or **Checklist item**. The item type hint is detected from the text and can be edited.
 
 ### Prompt library
@@ -79,10 +88,10 @@ It runs as a single Cloudflare Worker with D1, and installs as a **local-first P
 
 ### Files and resources
 
-- Upload images, PDFs, text, and code files up to **10 MB**. Files are split into 256 KiB chunks and stored in your Cloudflare D1 database, so no R2 bucket or payment method is needed. Uploads count against your D1 storage and row limits: a 10 MB file uses 40 chunk rows plus one resource row, so move very large file collections to object storage if you outgrow D1.
+- Upload images, PDFs, text, and code files up to **10 MB** into the private `devpad-files` bucket in Supabase Storage. File bytes are cached in the browser for offline preview and download.
 - Preview images, PDFs, and text or code files in the app. Markdown files render as formatted Markdown. Download any file.
 - Save external links with a title and notes.
-- Rename, delete, and drag files onto the drop zone to upload.
+- Rename, delete, and drop files onto the drop zone to upload.
 
 ### Search
 
@@ -91,7 +100,7 @@ It runs as a single Cloudflare Worker with D1, and installs as a **local-first P
 
 ### Export and import
 
-- **Markdown bundle (.zip)**: one file per section plus the project overview. Good for docs repos and LLM context.
+- **Markdown bundle (.zip)**: one file per section plus the project overview.
 - **JSON backup**: the full project workspace with a schema version, UUIDs, and ISO timestamps.
 - **AI brief**: a compact Markdown summary of the project for pasting into an AI assistant.
 - Exports are built in the browser from the on-device workspace copy, so they work offline and always match what you see.
@@ -101,19 +110,18 @@ It runs as a single Cloudflare Worker with D1, and installs as a **local-first P
 
 - **Install it as an app** from Chrome or Edge (the **Install app** button appears when the browser offers installation), or from Safari on iPhone and iPad via Share → Add to Home Screen. The manifest includes maskable icons and app shortcuts for Inbox and Search.
 - **The app shell is precached** by a custom service worker (`pwa/sw-template.js`): pages, scripts, styles, and fonts load offline, and every client-side route falls back to the cached shell.
-- **Your workspace lives on the device.** Projects, inbox, prompts, cards, ideas, checklists, and links are cached in IndexedDB, so every project opens and searches offline. Stored files (up to 40 per sync, 10 MB each) are prefetched into Cache Storage once you have visited online; previews and downloads then work offline too.
-- **Offline writes are local-first.** Creating, editing, reordering, deleting, uploading files, converting inbox items, and importing backups all work with no connection. Each change is queued in a durable outbox and replayed to the Worker in order when you reconnect. Device-generated ids keep records stable across sync, and a per-mutation id makes retries safe: a request that arrives twice returns the stored result instead of applying twice.
-- **Offline search and export.** Search runs against the on-device workspace, and Markdown zip, JSON backup, and AI brief exports are generated offline.
-- **Sync feedback.** A banner shows offline, syncing, waiting, and rejected states. The sidebar (desktop) or header status icon (mobile) opens the **Offline & sync** panel with connection state, pending count, last sync time, saved projects, an install button, and details for any change the server rejected. **Saved on this device** means everything on the device matches the server; queued edits show **waiting to sync** until they are replayed.
-- **How to test offline:** load the deployed app online once, wait for the status to read **Saved on this device**, then turn off network access (or use DevTools → Network → Offline) and reload. Open projects, edit, upload a small file, search, export, then reconnect and press **Sync now** (or wait for the automatic sync on reconnect/focus).
-- **Limits:** the offline cache is per browser and per origin; clearing site data removes the local copy (the server copy stays). Use one device at a time for editing; there is no field-level conflict merge yet. The sample-project loader needs a connection because it generates seed data on the server.
+- **Your workspace lives on the device too.** Projects, inbox, prompts, cards, ideas, checklists, and links are stored in IndexedDB, so every project opens and searches offline. Stored files (up to 40 per sync, 10 MB each) are prefetched into Cache Storage once you have visited online.
+- **Offline writes are local-first.** Creating, editing, reordering, deleting, uploading files, converting inbox items, and importing backups all work with no connection. Each change marks the workspace dirty and queues uploads in a durable outbox. When you reconnect, DevPad uploads waiting files and sends the workspace snapshot with its base revision.
+- **Conflict handling.** If the cloud workspace changed since this device last synced, the Worker merges the two copies (last-write-wins per project by `updated_at`, union of inbox items, tombstones for deletes) and returns the merged state. The device then keeps the old revision if it has newer local edits, so the next save triggers another merge instead of overwriting remote work.
+- **Sync feedback.** A banner shows offline, syncing, waiting, and rejected states. The sidebar (desktop) or header status icon (mobile) opens the **Sync & account** panel with the signed-in username, sign out, connection state, pending count, last sync time, saved projects, an install button, and details for any change the cloud rejected. **Saved to cloud** means the device matches the server.
+- **How to test offline:** sign in online once, wait for the status to show **Saved to cloud**, then turn off network access (or use DevTools → Network → Offline) and reload. Open projects, edit, upload a small file, search, export, then reconnect and press **Sync now** (or wait for the automatic sync on reconnect/focus). A signed-in session stays valid offline until its refresh token expires or you sign out.
+- **Limits:** the offline cache is per browser and per origin. Signing out removes it from this device. Cloud workspace snapshots are capped at 8 MB of JSON, files at 10 MB each; very large workspaces get a clear message in the sync panel.
 
 ### Experience
 
 - Light, dark, and system themes. The choice is saved in the browser.
 - Responsive layout: sidebar on desktop, bottom navigation and a floating capture button on mobile.
 - Accessible primitives from Radix UI, visible focus rings, keyboard-friendly drag and drop, labeled controls, and reduced-motion support.
-- Friendly empty states, optimistic updates, and toast feedback everywhere.
 
 ---
 
@@ -122,40 +130,52 @@ It runs as a single Cloudflare Worker with D1, and installs as a **local-first P
 | Layer | Choice |
 | --- | --- |
 | UI | React 19, Vite 8, TypeScript 7, Tailwind CSS v4 |
-| Components | Radix UI primitives, lucide-react, sonner (toasts), TanStack Query v5 (data and optimistic updates) |
+| Components | Radix UI primitives, lucide-react, sonner (toasts), TanStack Query v5 |
 | Drag and drop | dnd-kit (`@dnd-kit/core`, `@dnd-kit/sortable`) |
 | Markdown | react-markdown, remark-gfm, rehype-highlight |
 | Routing | React Router 7 |
 | API | Hono on Cloudflare Workers, zod validation |
-| Storage | Cloudflare D1 (SQLite) for data and uploads (files stored as 256 KiB BLOB chunks) |
-| Offline | Web App Manifest, custom service worker (Vite plugin precache), IndexedDB local store, Cache Storage for file bytes, ordered outbox sync |
-| Export | fflate (zip), shared builders used by both the Worker and the browser |
-| Tooling | Cloudflare Vite plugin, `cf` CLI, Vitest with `@cloudflare/vitest-plugin` (API tests run inside workerd against a real D1 binding) |
+| Accounts and cloud data | Supabase Auth (Admin API + password grant), Postgres (`profiles`, `user_workspaces`), private Storage bucket `devpad-files` |
+| Offline | Web App Manifest, custom service worker (Vite plugin precache), IndexedDB local store, Cache Storage for file bytes, outbox + snapshot sync |
+| Export / import | fflate (zip), client-side builders shared with the Worker types |
+| Tooling | Cloudflare Vite plugin, `cf` CLI, Vitest with `@cloudflare/vitest-plugin` (Worker tests inside workerd with a mocked Supabase upstream) |
 | Fonts | Bricolage Grotesque, Instrument Sans, JetBrains Mono (self-hosted via Fontsource) |
 
 ---
 
 ## Quick start
 
-Requirements: Node.js 22.19 or newer (Node 24 LTS recommended) and npm.
+Requirements: Node.js 22.19 or newer (Node 24 LTS recommended) and npm, plus a Supabase project with the migration applied.
 
 ```bash
 npm install
+cp .env.example .env.local   # fill in SUPABASE_URL and keys (see below)
 npm run dev
 ```
 
-Open <http://localhost:3000>. `npm run dev` starts the Cloudflare Vite plugin through `cf dev`. It runs the Worker, the SPA, and a local D1 simulator in one process. Local state is stored in `.cloudflare/state`.
+Open <http://localhost:3000>. `npm run dev` runs the Worker and SPA through `cf dev`. The Worker reads Supabase settings from the local `.dev.vars` / environment (use `.env.local` or export the variables when starting `cf dev`).
 
-Useful scripts:
+### Supabase setup
+
+1. Create a Supabase project.
+2. Apply [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) with the Supabase CLI (`supabase db push`) or paste it into the SQL editor. It creates:
+   - `public.profiles` and `public.user_workspaces`, with Row Level Security and owner-only policies;
+   - a trigger on `auth.users` that inserts a profile and an empty workspace for each new account;
+   - a private storage bucket `devpad-files` with a 10 MB object limit and owner-folder storage policies.
+3. Copy the project URL, the anon (or publishable) key, and the service role (or secret) key.
+4. Set `SUPABASE_URL` in [`cloudflare.config.ts`](cloudflare.config.ts) to your project URL.
+5. For local dev, put `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` (gitignored; load it with `set -a; . ./.env.local; set +a` before `npm run dev`).
+
+### Scripts
 
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Start the local dev server on port 3000 |
-| `npm run build` | Production build to `dist/` (client assets plus Worker bundle) |
+| `npm run build` | Production build to `.cloudflare/output` (client assets plus Worker bundle) |
 | `npm run deploy:dry` | Full build and deploy validation without uploading |
 | `npm run deploy` | Build and deploy to Cloudflare |
 | `npm run typecheck` | Generate Worker types and run `tsc --noEmit` |
-| `npm test` | Run the API integration test in workerd |
+| `npm test` | Run unit and Worker API tests in workerd |
 | `npm run types` | Regenerate `.cloudflare/types/index.d.ts` from `cloudflare.config.ts` |
 | `npm run preview` | Serve the built client with `vite preview` |
 
@@ -163,33 +183,32 @@ Useful scripts:
 
 ## Deploy to Cloudflare
 
-DevPad deploys as one Worker named `devpad` that serves the SPA and the `/api/*` routes. The D1 binding is declared in [`cloudflare.config.ts`](cloudflare.config.ts). No R2 bucket is needed: uploaded files are stored in D1.
+DevPad deploys as one Worker named `devpad` that serves the SPA and the `/api/*` routes. Supabase holds accounts, workspace rows, and files; no D1 database or R2 bucket is used.
 
-1. Log in to Cloudflare, or set an API token:
+1. Log in to Cloudflare, or set an API token (Workers Scripts: Edit):
 
    ```bash
    npx cf auth login
    # or
-   export CLOUDFLARE_API_TOKEN=...   # token that can deploy Workers and create D1 databases
+   export CLOUDFLARE_API_TOKEN=...
    ```
 
-2. Build and deploy:
+2. Store the Supabase keys as Worker secrets. They are never shipped to the browser and never go in the repository:
+
+   ```bash
+   npx cf workers secrets update SUPABASE_ANON_KEY --text "<anon or publishable key>" --type secret_text --worker devpad
+   npx cf workers secrets update SUPABASE_SERVICE_ROLE_KEY --text "<service role or secret key>" --type secret_text --worker devpad
+   ```
+
+3. Build and deploy:
 
    ```bash
    npm run deploy
    ```
 
-   `cf deploy` runs the production build, uploads assets and the Worker, and provisions missing resources automatically (`--provision` is on by default):
-   - D1 database: `devpad-db`, bound as `DB`
-   - Worker: `devpad`, served at `https://devpad.<your-subdomain>.workers.dev`
+   `cf deploy` runs the production build, uploads assets and the Worker, and keeps existing Worker secrets. Check a deploy without uploading anything with `npm run deploy:dry`.
 
-3. Open the printed URL. The first API request creates the tables (`worker/schema.ts`), so there is no separate migration step. `migrations/0001_init.sql` is a reference copy of the schema for manual use.
-
-Check a deploy without uploading anything:
-
-```bash
-npm run deploy:dry
-```
+4. Open the printed URL, create an account, and add a project.
 
 ### Deploy from Cloudflare Workers Builds
 
@@ -198,15 +217,11 @@ Connect the repository in the Cloudflare dashboard and keep the default commands
 - Build command: `npx cf build`
 - Deploy command: `npx cf deploy --prebuilt`
 
-The first deploy creates the `devpad-db` D1 database if it does not exist. No R2 bucket is needed because uploaded files are stored in D1.
-
-### Deploy from GitHub Actions (optional)
-
-Add a repository secret named `CLOUDFLARE_API_TOKEN`, then add a deploy workflow or step that runs `npm ci && npm run deploy` on `main`. `npm run deploy:dry` works without credentials and is a good pull request check.
+Add `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` as Worker secrets in the Cloudflare dashboard before the first deploy. If the Worker uses a different Supabase project, update `SUPABASE_URL` in `cloudflare.config.ts`.
 
 ### Local Cloudflare bindings
 
-`cloudflare.config.ts` uses the `cf` CLI config format (`import { bindings, defineConfig } from "cf/config"`). `npm run typecheck` and `npm run types` generate `.cloudflare/types/index.d.ts`, so the `Env` type is derived from the same config. Generated types are not committed.
+`cloudflare.config.ts` uses the `cf` CLI config format (`import { bindings, defineConfig } from "cf/config"`). `SUPABASE_URL` is a plain text binding; the two keys use `bindings.secret()`. `npm run typecheck` and `npm run types` generate `.cloudflare/types/index.d.ts` so the `Env` type comes from the same config.
 
 ---
 
@@ -214,106 +229,51 @@ Add a repository secret named `CLOUDFLARE_API_TOKEN`, then add a deploy workflow
 
 ```text
 Browser (React SPA + service worker)
-   │  writes → local store (IndexedDB) → outbox → replay when online
-   │  reads  → cache-first when offline, Worker when online
+   │  writes → local store (IndexedDB) + outbox → snapshot when online
+   │  reads  → local store; file bytes from Cache Storage or Worker
    ▼
 Cloudflare Worker (Hono)
-   ├── /api/*            JSON API, zod validation, export + import builders,
-   │                     replay-safe writes (X-DevPad-Mutation-Id)
-   └── env.DB  (D1)      projects, board, prompts, ideas, checklists, links,
-                         uploaded files (256 KiB BLOB chunks), mutations
-Static assets (dist/client) are served by the same Worker; unknown paths fall
-back to index.html so client-side routes work on refresh.
+   ├── /api/auth/*         register / login / refresh / logout (username + password)
+   ├── /api/cloud/state    GET + PUT workspace snapshot with revision compare-and-swap
+   ├── /api/files/:id      upload file bytes (multipart, max 10 MB)
+   ├── /api/resources/:id/file  fetch stored file bytes for signed-in owners
+   └── bearer guard        verifies Supabase access token (60 s isolate cache)
+          │
+          ▼
+Supabase
+   ├── Auth                synthetic email <username>@users.devpad.local, confirmed via Admin API
+   ├── Postgres            public.profiles + public.user_workspaces (JSONB state, revision, RLS)
+   └── Storage             private bucket devpad-files, objects at <user_id>/<resource_id>, RLS
 ```
 
-- `cloudflare.config.ts` sends `/api/*` to the Worker first and serves everything else as static assets with single-page-application fallback.
-- `src/lib/api.ts` is local-first: every read and write goes through the in-browser engine in `src/lib/offline/` (`local-api.ts` applies the change to IndexedDB and returns the matching HTTP request). When online, `sync.ts` replays queued requests in order and refreshes the cache from the Worker; when offline, the same UI keeps working without special cases.
-- Mutations carry an optional client-generated id for new records (accepted by the create/convert/promote/upload routes) and an `X-DevPad-Mutation-Id` header. The Worker stores successful JSON responses in the `mutations` table and replays them on retries; network and 5xx failures keep the queue, while permanent 4xx rejections are removed and shown in the sync panel so one bad edit cannot block the rest.
-- The service worker (`pwa/sw-template.js`, emitted as `/sw.js` by a small plugin in `vite.config.ts`) precaches the built shell and hashed assets, serves navigations network-first with a cached shell fallback, serves stored files from Cache Storage first, and ignores other `/api/*` requests so the app's local-first layer handles them. Registration and the install prompt live in `src/lib/pwa.ts` and only register in production builds.
-- The Worker applies the schema lazily once per isolate (`ensureSchema`) so fresh deployments and fresh local states just work.
-- Deletes clean up related data and stored file chunks through SQL foreign keys (`ON DELETE CASCADE`) plus explicit deletes, so removing a file or a project leaves nothing behind.
-- Progress is computed on the server: board cards in columns marked "done" plus checked checklist items, over the total of active cards and checklist items.
-
----
-
-## Data model and MCP readiness
-
-Every record uses a UUID text id and ISO-8601 UTC timestamps (`created_at`, `updated_at`). The JSON API and exports use snake_case keys. These properties make the data easy to wrap in an MCP server or sync tool later without schema changes.
-
-| Table | Key fields |
-| --- | --- |
-| `projects` | `name`, `slug` (unique), `summary`, `status`, `tech_stack`, `tags`, `color` |
-| `board_columns` | `project_id`, `name`, `position`, `is_done` |
-| `inbox_items` | `project_id` (nullable for global inbox), `content`, `item_type_hint` |
-| `prompts` | `project_id`, `title`, `body`, `tags`, `target_tool`, `version`, `parent_prompt_id` |
-| `milestones` | `project_id`, `title`, `description`, `start_date`, `target_date`, `sort_order` |
-| `ideas` | `project_id`, `title`, `description_md`, `priority`, `effort`, `status`, `promoted_card_id` |
-| `kanban_cards` | `project_id`, `column_id`, `milestone_id`, `title`, `description_md`, `position`, `tags` |
-| `checklists` | `project_id`, `title`, `position` |
-| `checklist_items` | `checklist_id`, `parent_id` (nullable for sub-tasks), `label`, `is_done`, `sort_order` |
-| `resources` | `project_id`, `kind` (`file` or `link`), `title`, `url_or_path`, `mime_type`, `size_bytes` |
-| `file_chunks` | `resource_id`, `idx`, `data` (BLOB; uploaded files in 256 KiB chunks) |
-| `mutations` | `id` (client mutation id), `status`, `response` (cached JSON), `created_at` for replay-safe offline writes |
-
-Lists such as tags and tech stack are stored as JSON arrays in text columns.
+- **Usernames, not emails.** On registration the Worker normalizes the username, checks the `profiles` table, creates an Auth user through the Admin API with a synthetic email and `user_metadata.username`, then signs in with the password grant to return a normal Supabase session. Login maps the username to the same synthetic email. The browser stores only the session tokens in `localStorage` and sends them as `Authorization: Bearer …` to the Worker.
+- **One workspace document per user.** The entire workspace (projects and all nested records, global inbox, tombstones) is stored as one JSONB row in `public.user_workspaces`. Saves send the full snapshot with `base_revision`. The Worker reads the current row, merges if the revision differs, writes with a `PATCH … ?revision=eq.<current>` compare-and-swap, retries on a lost race, and deletes storage objects for files that disappeared. An 8 MB state cap returns a clear 413 message.
+- **Local-first reads and writes.** Every UI read and write goes through the in-browser engine in `src/lib/offline/`. `local-api.ts` applies changes to IndexedDB and returns the matching API shape. `sync.ts` uploads queued files, pushes one snapshot for the whole outbox, applies the canonical state returned by the server when no newer local edits arrived, and pulls the cloud state on startup, reconnect, and focus.
+- **Tokens.** Access tokens are verified through Supabase `/auth/v1/user` and cached for 60 seconds per isolate. Sign-out clears the cache entry immediately. Refresh token rotation happens server-side; an invalid refresh clears the browser session and local copy.
+- **Service worker.** `pwa/sw-template.js` (emitted as `/sw.js` by a Vite plugin) precaches the built shell and hashed assets, serves navigations network-first with a cached shell fallback, serves stored files from Cache Storage first, and ignores other `/api/*` requests. File cache entries are removed when files are deleted or the user signs out.
+- **Progress** is computed in the local engine and stored with each project summary: board cards in columns marked "done" plus checked checklist items, over the total of active cards and checklist items.
 
 ---
 
 ## API overview
 
-All routes live under `/api`. Errors use `{ "error": { "message": "..." } }`.
+All routes live under `/api`. Errors use `{ "error": { "message": "...", "code"?: "..." } }`. Everything except `/api/health` and `/api/auth/*` requires `Authorization: Bearer <Supabase access token>`.
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/health` | Health check |
-| `GET /api/projects` | List project summaries with counts and progress |
-| `POST /api/projects` | Create a project with default board columns |
-| `POST /api/sample-project` | Create the demo project with sample data and files |
-| `GET /api/projects/:id` | Full workspace: project, columns, cards, milestones, ideas, prompts, checklists, inbox, resources, counts |
-| `PATCH /api/projects/:id` | Update, archive, or restore a project |
-| `DELETE /api/projects/:id` | Delete a project and its files |
-| `GET /api/inbox` | Global inbox items |
-| `POST /api/inbox` | Quick capture (optional `project_id`) |
-| `PATCH /api/inbox/:id` | Edit a capture |
-| `DELETE /api/inbox/:id` | Delete a capture |
-| `POST /api/inbox/:id/convert` | Convert to `idea`, `prompt`, `card`, or `checklist` (optional result ids such as `prompt_id`, `card_id`, `idea_id`, `new_checklist_id`, `checklist_item_id`) |
-| `POST /api/projects/:projectId/prompts` | Create a prompt |
-| `PATCH /api/prompts/:id` | Edit a prompt |
-| `POST /api/prompts/:id/versions` | Save a new version of a prompt |
-| `DELETE /api/prompts/:id` | Delete a prompt and all of its versions |
-| `POST /api/projects/:projectId/columns` | Add a board column |
-| `PATCH /api/columns/:id` | Rename a column or change its done flag |
-| `POST /api/columns/:id/move` | Move a column left or right |
-| `DELETE /api/columns/:id` | Delete a column (cards move to another column) |
-| `POST /api/projects/:projectId/milestones` | Add a milestone |
-| `PATCH /api/milestones/:id` | Edit a milestone |
-| `DELETE /api/milestones/:id` | Delete a milestone (cards stay, unassigned) |
-| `PUT /api/projects/:projectId/milestones/order` | Reorder milestones |
-| `POST /api/projects/:projectId/cards` | Create a card |
-| `PATCH /api/cards/:id` | Edit a card |
-| `DELETE /api/cards/:id` | Delete a card |
-| `POST /api/projects/:projectId/cards/reorder` | Move or reorder cards across columns |
-| `POST /api/projects/:projectId/ideas` | Create an idea |
-| `PATCH /api/ideas/:id` | Edit an idea |
-| `POST /api/ideas/:id/promote` | Promote an idea to a board card |
-| `DELETE /api/ideas/:id` | Delete an idea |
-| `POST /api/projects/:projectId/checklists` | Create a checklist |
-| `PATCH /api/checklists/:id` | Rename a checklist |
-| `DELETE /api/checklists/:id` | Delete a checklist |
-| `POST /api/checklists/:id/items` | Add an item or sub-task (`parent_id`) |
-| `PATCH /api/checklist-items/:id` | Rename or check an item |
-| `DELETE /api/checklist-items/:id` | Delete an item and its sub-tasks |
-| `POST /api/checklist-items/:id/move` | Reorder an item or change its parent |
-| `POST /api/projects/:projectId/resources/upload` | Upload a file (multipart `file`, max 10 MB) |
-| `POST /api/projects/:projectId/resources/link` | Add an external link |
-| `PATCH /api/resources/:id` | Rename a resource or edit a link |
-| `DELETE /api/resources/:id` | Delete a resource and its stored file |
-| `GET /api/resources/:id/file` | Serve a stored file (`?download=1` forces download) |
-| `GET /api/search?q=&project_id=&tag=` | Search across all entity types |
-| `GET /api/projects/:id/export?format=json\|zip\|brief` | JSON backup, Markdown zip, or AI brief |
-| `POST /api/import` | Import a JSON backup (`devpad.export.v1` or `devpad.import.v1`) as a new project |
+| `GET /api/health` | Health check (public) |
+| `POST /api/auth/register` | Create an account from `{ username, password }`; returns a session |
+| `POST /api/auth/login` | Sign in with `{ username, password }`; returns a session |
+| `POST /api/auth/refresh` | Exchange `{ refresh_token }` for a fresh session |
+| `POST /api/auth/logout` | Revoke the current access token in Supabase Auth |
+| `GET /api/cloud/state` | Full cloud workspace snapshot plus `revision` and `updated_at` |
+| `PUT /api/cloud/state` | Save `{ state, base_revision }`; merges on conflict, returns canonical state |
+| `POST /api/files/:id` | Upload multipart field `file` (max 10 MB) into the user's storage folder |
+| `GET /api/resources/:id/file` | Download or preview a file (`?download=1` forces attachment) |
 
-Offline and API clients can send an optional client-supplied `id` when creating projects, columns, milestones, cards, prompts (and versions), prompt families, ideas, checklists, checklist items, inbox items, links, conversions, promotions, and uploads (multipart field `id`). Mutating requests may send `X-DevPad-Mutation-Id: <8–80 chars>`; a repeated id returns the stored response with `X-DevPad-Replay: 1` instead of writing twice.
+Project-level features (prompts, cards, checklists, export/import, search) run in the browser against the local workspace and sync through the single cloud state route. A session response has the shape `{ access_token, refresh_token, expires_at, user: { id, username } }`.
+
+Mutating `/api/*` requests with a cross-site `Sec-Fetch-Site` header or foreign `Origin` get `403`. JSON routes require `Content-Type: application/json`; uploads use multipart. Responses send `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy` headers.
 
 ---
 
@@ -338,55 +298,52 @@ npm test
 npm run build
 ```
 
-`tests/api.test.ts` runs a full workflow inside workerd with a real local D1 binding: create a project, capture and convert inbox items, save prompt versions, manage board columns, cards, and milestones, promote an idea, nest and reorder checklist items, upload, preview, and download files, search, export JSON, Markdown zip, and the AI brief, then delete the project. It uploads and downloads a 10 MB file to cover the chunked storage, checks that larger files are rejected, checks that deleting a file or project removes its stored chunks, and checks that a file with missing or mismatched stored data returns a clear error instead of a broken download. It also checks that non-JSON and cross-site writes are rejected (415 and 403), that the API sends baseline security headers, and that search covers the global inbox and `#tag` filters.
+`tests/shared.test.ts` covers account validation, cloud state normalization, conflict merge rules (newest edit, tombstones, inbox union), and the sample workspace. `tests/api.test.ts` runs inside workerd against the Worker with an in-memory fake of Supabase Auth, PostgREST, and Storage. It checks security headers, CSRF and auth guards, registration/login/refresh/logout, duplicate usernames, per-user workspace isolation, compare-and-swap conflict merges, oversized payload rejection, file upload/download limits, cross-user file hiding, and storage cleanup when a file resource is removed.
 
-The second test covers offline sync primitives: device-supplied ids for projects, columns, inbox conversions, prompt versions, ideas, promoted cards, milestones, checklists, nested items, links, and uploads; replaying the same `X-DevPad-Mutation-Id` returns the stored response without a duplicate; JSON export → import as a new project with remapped ids, unique slug, and skipped file entries; and envelope import (used by queued offline imports) preserves ids, nested checklist item ids, prompt version parents, and card/idea links.
-
-For the offline/PWA flow itself, test in a production build (`npm run build && npm run preview`, or the deployed site) because the service worker is only registered in production. Load online once, wait for **Saved on this device**, then use DevTools offline mode: reload, edit, upload, search, export, reconnect, and press **Sync now**.
+For the offline/PWA and account flows, use a production build (`npm run build && npm run preview`, or the deployed site) because the service worker only registers in production. Sign in online once, wait for **Saved to cloud**, then use DevTools offline mode: reload, edit, upload, search, export, reconnect, and press **Sync now**. Sign out and back in with another browser to confirm the workspace follows the account.
 
 ---
 
 ## Project structure
 
 ```text
-cloudflare.config.ts        Worker, assets, and D1 binding (cf config)
+cloudflare.config.ts        Worker, assets, Supabase URL + secret bindings (cf config)
 worker/
-  index.ts                  Hono app, CSRF guard, replay-safe mutation middleware, route mounting
-  schema.ts                 D1 schema and lazy ensureSchema
-  routes/                   projects, inbox, prompts, roadmap, ideas,
-                            checklists, resources, search, export, import
-  lib/                      db helpers, file chunk store, mappers, validation,
-                            sample project data
+  index.ts                  Hono app, security headers, CSRF guard, bearer guard, route mounting
+  routes/                   auth, cloud (state), files (upload/download)
+  lib/                      Supabase Auth/REST/Storage helpers, cloud workspace CAS + merge, HTTP helpers
 shared/
   types.ts                  Types shared by the Worker and the SPA
-  export.ts                 JSON, Markdown zip, and AI brief builders (Worker + browser)
-  import.ts                 Backup parser/normalizer with id remapping (Worker + browser)
-pwa/sw-template.js         Service worker source (precache list injected at build time)
+  auth.ts                   Username/password rules and synthetic email mapping
+  cloud.ts                  Cloud state shape, normalization, merge rules, limits
+  sample.ts                 In-memory sample workspace builder
+  export.ts / import.ts     JSON, Markdown zip, AI brief builders and backup parser
+supabase/migrations/0001_init.sql   Tables, trigger, RLS policies, private storage bucket
+pwa/sw-template.js          Service worker source (precache list injected at build time)
 public/                     Favicon, PWA manifest and icons, static headers (_headers)
 src/
   pages/                    Dashboard, project workspace tabs, global inbox, search
-  components/               Layout, board, timeline, dialogs, prompt viewer,
+  components/               AuthPage, AccountControl, layout, board, timeline, dialogs,
                             OfflineCenter, ShortcutsDialog, UI kit
-  lib/                      Local-first API client, queries, optimistic mutations, utilities
+  lib/auth/                 Session storage, refresh, signed fetch, per-device owner
   lib/offline/              IndexedDB store, local API engine, sync engine, file cache
   lib/pwa.ts                Service worker registration and install prompt state
-  hooks/                    Theme, debounced value, offline/PWA hooks, blob URLs
-tests/api.test.ts           End-to-end API and sync-primitive tests in workerd
-migrations/0001_init.sql    Reference schema
+  hooks/                    Auth context, theme, debounced value, offline/PWA hooks, blob URLs
+tests/                      Shared logic tests + Worker API tests
 docs/                       Product requirements (PRD.pdf) and UI screenshots
 .github/workflows/ci.yml    Typecheck, test, build on push and pull request
 ```
 
 ---
 
-## Security and V1 scope
+## Security and scope
 
-- **Zero-auth single user.** This is the V1 decision from the PRD. Anyone who can reach the deployed URL can read and write data. For personal use, keep the URL private or put Cloudflare Access in front of it. Start a new project or add authentication before you open it to a team or the public.
-- Writes are protected against cross-site requests: JSON routes require `Content-Type: application/json` (uploads use multipart), and mutating requests with a cross-site `Sec-Fetch-Site` header get `403`. When `Sec-Fetch-Site` is absent (older clients), a present `Origin` is compared with the request host (and `X-Forwarded-Host`) instead. Non-browser clients that send neither header still work. The service worker never handles non-GET requests.
-- API responses send `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy` headers. `public/_headers` adds the same baseline headers to static assets on Cloudflare.
-- Uploads are limited to 10 MB. Files are stored as 256 KiB chunks in D1 and served with `X-Content-Type-Options: nosniff`; only images and PDFs are served with their own content type, everything else is served as plain text.
-- There is no telemetry, no analytics, and no third-party runtime service. Fonts and assets are self-hosted.
-- Offline data lives in the browser's IndexedDB and Cache Storage for this origin. The service worker only precaches first-party build assets and stored files from `/api/resources/:id/file`; it does not cache other API responses or cross-origin requests. Purging site data signs the device out of its local copy without affecting the server copy.
+- **Accounts.** Each person has a private workspace keyed by their Supabase user id. Row Level Security is enabled on `public.profiles`, `public.user_workspaces`, and `storage.objects`. The Worker uses the service role key only on the server; the browser never sees it. Auth endpoints are rate-limited by Supabase Auth, and failed logins return the same message whether the username or password was wrong.
+- **Synthetic emails.** Supabase Auth requires an email identifier. DevPad maps usernames to `<username>@users.devpad.local` and confirms them through the Admin API. These addresses are internal identifiers and cannot receive mail; there is no password-reset email flow in this version.
+- **Writes are protected against cross-site requests.** JSON routes require `Content-Type: application/json` (uploads use multipart), and mutating requests with a cross-site `Sec-Fetch-Site` header get `403`. When `Sec-Fetch-Site` is absent, a present `Origin` is compared with the request host (and `X-Forwarded-Host`). Non-browser clients that send neither header still work. The service worker never handles non-GET requests.
+- **Files** are limited to 10 MB. Stored objects are in a private bucket, downloaded through the authenticated Worker route, and served with `X-Content-Type-Options: nosniff`; only images and PDFs are served with their own content type, everything else is served as plain text. File names are sanitized in `Content-Disposition`.
+- **No telemetry or analytics.** Fonts and assets are self-hosted. The only third-party runtime service is Supabase (auth, database, storage).
+- **Offline data** lives in the browser's IndexedDB and Cache Storage for this origin. Signing out clears both, along with the local session. Clearing site data signs the device out without affecting the cloud copy.
 
 ---
 
@@ -394,24 +351,24 @@ docs/                       Product requirements (PRD.pdf) and UI screenshots
 
 | Open question | Decision |
 | --- | --- |
-| Authentication in V1 | Zero-auth, single-user, as the PRD recommends for V1. The schema has no user table yet; add auth and `user_id` columns when teams arrive. |
+| Authentication in V1 | Username + password accounts through Supabase Auth, with all data saved to the signed-in user's cloud workspace. **Update:** this replaces the original zero-auth, single-user V1 decision. |
 | License | MIT |
 | Default board columns | Backlog, Next up, In progress, Testing, Done. Fully editable. |
 | Upload limit | 10 MB per file (images, PDF, text, code, Markdown). |
 | Exports | JSON backup, Markdown zip, and a copy-ready AI brief. |
-| Hosting | Cloudflare Workers + D1 in one deployable unit. Uploaded files are stored as BLOB chunks in D1, so no R2 bucket or payment method is needed. DevPad targets Cloudflare, so the optional Docker Compose path from the PRD is not included. |
-| Environment variables | None required. `.env.example` lists the one optional variable for non-interactive deploys. |
+| Hosting | Cloudflare Workers for the app and API, Supabase for accounts, workspace JSONB, and file storage. |
+| Environment variables | `SUPABASE_URL` is a binding in `cloudflare.config.ts`; `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are Worker secrets. `.env.example` lists local and deploy variables. |
 
 ---
 
 ## Roadmap ideas
 
-- Authentication and shared workspaces
+- Password reset and account deletion flows (need a real email or recovery-code design)
+- Shared workspaces and project collaboration
 - An MCP server that exposes projects, prompts, and cards to AI coding tools
 - File attachments on cards and prompts
-- Recurring reminders and due dates
-- Conflict resolution and background sync for edits made on two devices at once
 - Full-workspace backup (all projects in one file), beyond per-project JSON import
+- Optional real-time push between open devices
 
 ---
 
@@ -419,4 +376,4 @@ docs/                       Product requirements (PRD.pdf) and UI screenshots
 
 [MIT](LICENSE) © 2026 Christopher Columbus
 
-Built with React, Hono, and Cloudflare Workers and D1.
+Built with React, Hono, Cloudflare Workers, and Supabase.

@@ -1,6 +1,7 @@
 // Local-first state for DevPad. Data lives in memory and is written through to
 // IndexedDB so it survives reloads, closed tabs, and offline launches.
 
+import type { CloudTombstones } from "../../../shared/cloud";
 import type { InboxItem, ProjectSummary, Workspace } from "../../../shared/types";
 
 export type OutboxMethod = "POST" | "PATCH" | "PUT" | "DELETE";
@@ -35,6 +36,9 @@ export interface OfflineStatus {
 const DB_NAME = "devpad-offline";
 const DB_VERSION = 1;
 const KV_STORE = "kv";
+const FILE_CACHE = "devpad-files-v1";
+
+const emptyTombstones = (): CloudTombstones => ({ projects: {}, inbox: {} });
 
 interface MemoryState {
   hydrated: boolean;
@@ -44,6 +48,8 @@ interface MemoryState {
   outbox: OutboxEntry[];
   issues: string[];
   lastSyncedAt: string | null;
+  revision: number;
+  tombstones: CloudTombstones;
 }
 
 const mem: MemoryState = {
@@ -54,6 +60,8 @@ const mem: MemoryState = {
   outbox: [],
   issues: [],
   lastSyncedAt: null,
+  revision: 0,
+  tombstones: emptyTombstones(),
 };
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
@@ -139,7 +147,20 @@ async function hydrate(): Promise<void> {
         else if (row.key === "outbox" && Array.isArray(row.value)) mem.outbox = row.value as OutboxEntry[];
         else if (row.key === "issues" && Array.isArray(row.value)) mem.issues = (row.value as unknown[]).filter((v): v is string => typeof v === "string");
         else if (row.key === "lastSyncedAt" && typeof row.value === "string") mem.lastSyncedAt = row.value;
-        else if (row.key.startsWith("workspace:") && row.value && typeof row.value === "object") {
+        else if (row.key === "revision" && typeof row.value === "number") mem.revision = row.value;
+        else if (row.key === "tombstones" && row.value && typeof row.value === "object") {
+          const raw = row.value as Partial<CloudTombstones>;
+          const clean = (value: unknown): Record<string, string> => {
+            const out: Record<string, string> = {};
+            if (value && typeof value === "object" && !Array.isArray(value)) {
+              for (const [id, at] of Object.entries(value as Record<string, unknown>)) {
+                if (typeof at === "string") out[id] = at;
+              }
+            }
+            return out;
+          };
+          mem.tombstones = { projects: clean(raw.projects), inbox: clean(raw.inbox) };
+        } else if (row.key.startsWith("workspace:") && row.value && typeof row.value === "object") {
           const ws = row.value as Workspace;
           if (ws.project?.id) mem.workspaces.set(ws.project.id, ws);
         }
@@ -180,7 +201,6 @@ export function state(): MemoryState {
 }
 
 /* --------------------------------- Persisting -------------------------------- */
-
 export async function persistProjects(): Promise<void> {
   await idbSet("projects", mem.projects);
 }
@@ -201,6 +221,14 @@ export async function persistLastSyncedAt(): Promise<void> {
   await idbSet("lastSyncedAt", mem.lastSyncedAt);
 }
 
+export async function persistRevision(): Promise<void> {
+  await idbSet("revision", mem.revision);
+}
+
+export async function persistTombstones(): Promise<void> {
+  await idbSet("tombstones", mem.tombstones);
+}
+
 export async function persistWorkspace(id: string): Promise<void> {
   const ws = mem.workspaces.get(id);
   if (ws) await idbSet(`workspace:${id}`, ws);
@@ -208,6 +236,51 @@ export async function persistWorkspace(id: string): Promise<void> {
 
 export async function deleteWorkspaceRecord(id: string): Promise<void> {
   await idbDelete(`workspace:${id}`);
+}
+
+/* ---------------------------------- Wipe ------------------------------------ */
+
+/** Remove every local project, queued change, and cached file from this device. */
+export async function wipeLocalData(): Promise<void> {
+  mem.projects = [];
+  mem.inbox = [];
+  mem.workspaces = new Map();
+  mem.outbox = [];
+  mem.issues = [];
+  mem.lastSyncedAt = null;
+  mem.revision = 0;
+  mem.tombstones = emptyTombstones();
+  mem.hydrated = false;
+
+  if (dbPromise) {
+    const db = await dbPromise.catch(() => null);
+    db?.close();
+    dbPromise = null;
+  }
+  hydratePromise = null;
+  chain = Promise.resolve();
+  mutationEpoch += 1;
+
+  if (typeof indexedDB !== "undefined") {
+    await new Promise<void>((resolve) => {
+      try {
+        const request = indexedDB.deleteDatabase(DB_NAME);
+        request.onsuccess = () => resolve();
+        request.onerror = () => resolve();
+        request.onblocked = () => resolve();
+      } catch {
+        resolve();
+      }
+    });
+  }
+  if (typeof caches !== "undefined") {
+    try {
+      await caches.delete(FILE_CACHE);
+    } catch {
+      // best effort
+    }
+  }
+  refreshStatusFromState();
 }
 
 /* ---------------------------------- Epoch ----------------------------------- */
@@ -285,6 +358,8 @@ export function resetMemoryForTests(): void {
   mem.outbox = [];
   mem.issues = [];
   mem.lastSyncedAt = null;
+  mem.revision = 0;
+  mem.tombstones = emptyTombstones();
   hydratePromise = null;
   dbPromise = null;
   chain = Promise.resolve();

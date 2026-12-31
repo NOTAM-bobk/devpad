@@ -5,6 +5,7 @@ import { useTheme, type ThemePreference } from "../../hooks/use-theme";
 import { useGlobalInbox } from "../../lib/queries";
 import { rememberProject } from "../../lib/recent";
 import { cn, MOD_KEY } from "../../lib/utils";
+import { SidebarAccount } from "../AccountControl";
 import { Wordmark } from "../Logo";
 import { InstallAppButton, OfflineBanner, OfflineStatusControl } from "../OfflineCenter";
 import { useQuickCapture } from "../QuickCapture";
@@ -112,9 +113,7 @@ export function AppShell() {
                   />
                   <span>{item.label}</span>
                   {item.to === "/inbox" && inboxCount > 0 ? (
-                    <span className="ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-soft px-1.5 font-mono text-[10px] font-medium text-accent-strong">
-                      {inboxCount}
-                    </span>
+                    <span className="ml-auto font-mono text-[11px] font-medium tabular-nums text-text-3">{inboxCount}</span>
                   ) : null}
                 </>
               )}
@@ -123,6 +122,7 @@ export function AppShell() {
         </nav>
 
         <div className="space-y-2.5 border-t border-border px-4 py-4">
+          <SidebarAccount />
           <OfflineStatusControl variant="sidebar" />
           <InstallAppButton />
           <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -247,8 +247,8 @@ export function AppShell() {
                 <span className="relative">
                   <item.icon className="size-5" aria-hidden="true" />
                   {item.to === "/inbox" && inboxCount > 0 ? (
-                    <span className="absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[9px] font-semibold text-on-accent">
-                      {inboxCount}
+                    <span className="absolute -right-3 -top-1.5 min-w-3 bg-surface px-0.5 text-center font-mono text-[10px] font-medium leading-4 tabular-nums text-accent-strong">
+                      {inboxCount > 99 ? "99+" : inboxCount}
                     </span>
                   ) : null}
                 </span>

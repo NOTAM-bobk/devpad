@@ -13,6 +13,7 @@ import { useOfflineStatus, usePWAInstall } from "../hooks/use-pwa";
 import { clearSyncIssues } from "../lib/offline/sync";
 import { promptInstall } from "../lib/pwa";
 import { cn, formatRelative } from "../lib/utils";
+import { AccountRow } from "./AccountControl";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 
@@ -42,7 +43,7 @@ export function OfflineBanner() {
   } else if (status.pending > 0) {
     message = `${pluralChanges(status.pending)} waiting to sync.`;
   } else {
-    message = `${issueCount === 1 ? "One change" : `${issueCount} changes`} could not be saved on the server. Open the sync panel for details.`;
+    message = `${issueCount === 1 ? "One change" : `${issueCount} changes`} could not be saved to the cloud. Open the sync panel for details.`;
   }
 
   return (
@@ -97,7 +98,7 @@ export function OfflineStatusControl({ variant }: { variant: "sidebar" | "mobile
       ? "Syncing changes…"
       : status.pending > 0
         ? `${status.pending} waiting to sync`
-        : "Saved on this device";
+        : "Saved to cloud";
 
   if (variant === "mobile") {
     return (
@@ -105,7 +106,7 @@ export function OfflineStatusControl({ variant }: { variant: "sidebar" | "mobile
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label={`Offline and sync status: ${label}`}
+          aria-label={`Sync and account: ${label}`}
           className="relative inline-flex size-9 items-center justify-center rounded-lg text-text-2 transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <Icon
@@ -113,7 +114,7 @@ export function OfflineStatusControl({ variant }: { variant: "sidebar" | "mobile
             aria-hidden="true"
           />
           {status.pending > 0 ? (
-            <span className="absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[9px] font-semibold leading-none text-on-accent">
+            <span className="absolute right-0 top-0.5 min-w-3 bg-bg px-0.5 text-center font-mono text-[9px] font-medium leading-4 tabular-nums text-accent-strong">
               {status.pending > 9 ? "9+" : status.pending}
             </span>
           ) : null}
@@ -136,7 +137,7 @@ export function OfflineStatusControl({ variant }: { variant: "sidebar" | "mobile
         />
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {status.pending > 0 ? (
-          <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-accent-soft px-1 font-mono text-[9.5px] font-semibold text-accent-strong">
+          <span className="shrink-0 font-mono text-[11px] font-medium tabular-nums text-accent-strong">
             {status.pending > 9 ? "9+" : status.pending}
           </span>
         ) : null}
@@ -154,7 +155,7 @@ export function InstallAppButton() {
     <button
       type="button"
       onClick={() => void runInstall()}
-      className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-accent/60 bg-accent-soft px-2 text-xs font-medium text-accent-strong transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2 text-xs font-medium text-text-2 transition-colors hover:border-border-strong hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
       <Download className="size-3.5" aria-hidden="true" />
       Install app
@@ -179,25 +180,26 @@ function OfflineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
   const summary = !status.online
     ? status.pending > 0
       ? `Offline. ${pluralChanges(status.pending)} waiting to sync.`
-      : "Offline. Everything you change is saved on this device."
+      : "Offline. Changes are saved on this device."
     : status.syncing
       ? `Syncing ${pluralChanges(status.pending)}…`
       : status.pending > 0
         ? `${pluralChanges(status.pending)} waiting to sync.`
-        : "All changes are synced.";
+        : "Saved to the cloud.";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle>Offline &amp; sync</DialogTitle>
+          <DialogTitle>Sync &amp; account</DialogTitle>
           <DialogDescription>
-            DevPad keeps your projects in this browser so you can work without a connection. Changes sync
-            automatically when you are back online.
+            DevPad saves your projects to your account and keeps an offline copy in this browser. Changes sync
+            automatically when you are online.
           </DialogDescription>
         </DialogHeader>
 
         <div className="mt-4 space-y-3">
+          <AccountRow />
           <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 rounded-xl border border-border bg-surface-2/50 px-3.5 py-3 text-[13px]">
             <dt className="text-text-3">Connection</dt>
             <dd className="inline-flex items-center gap-1.5 font-medium text-text">
@@ -225,7 +227,7 @@ function OfflineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
             <div className="rounded-xl border border-danger/40 bg-danger-soft px-3.5 py-3 text-xs text-danger" role="alert">
               <p className="flex items-center gap-1.5 font-medium">
                 <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-                Some changes were not accepted by the server
+                Some changes were not saved to the cloud
               </p>
               <ul className="mt-1.5 list-disc space-y-1 pl-5">
                 {status.issues.map((issue, index) => (
@@ -246,7 +248,7 @@ function OfflineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 
           {!pwa.installed && pwa.isIOS ? (
             <div className="flex items-start gap-2.5 rounded-xl border border-border bg-surface-2/50 px-3.5 py-3 text-xs leading-relaxed text-text-2">
-              <Smartphone className="mt-0.5 size-4 shrink-0 text-accent-strong" aria-hidden="true" />
+              <Smartphone className="mt-0.5 size-4 shrink-0 text-text-3" aria-hidden="true" />
               <p>
                 To install on iPhone or iPad, open DevPad in Safari, tap <span className="font-medium text-text">Share</span>,
                 then choose <span className="font-medium text-text">Add to Home Screen</span>.

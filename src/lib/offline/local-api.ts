@@ -35,6 +35,7 @@ import {
   type Workspace,
 } from "../../../shared/types";
 import { importCounts, MAX_BACKUP_BYTES, prepareImport, toImportEnvelope } from "../../../shared/import";
+import { buildSampleProject } from "../../../shared/sample";
 import { cacheResourceBlob, cleanLocalFileName, removeCachedResource, resolveLocalFileType } from "./files";
 import {
   bumpEpoch,
@@ -43,6 +44,7 @@ import {
   persistInbox,
   persistOutbox,
   persistProjects,
+  persistTombstones,
   persistWorkspace,
   refreshStatusFromState,
   state,
@@ -522,9 +524,43 @@ async function route(st: LocalState, method: string, segs: string[], url: URL, p
     await Promise.all([persistWorkspace(next.project.id), persistProjects()]);
     return next.project;
   };
+  const tombstone = async (kind: "projects" | "inbox", id: string): Promise<void> => {
+    st.tombstones[kind][id] = nowIso();
+    await persistTombstones();
+  };
 
   /* ---------------------------------- Health --------------------------------- */
   if (method === "GET" && segs[0] === "health") return ok({ ok: true, app: "devpad", time: nowIso() });
+
+  /* --------------------------------- Sample ---------------------------------- */
+  if (method === "POST" && segs[0] === "sample-project" && segs.length === 1) {
+    const sample = buildSampleProject();
+    const ws = sample.workspace;
+    ws.project.slug = uniqueSlug(st.projects, ws.project.name);
+    const saved = await addProject(ws);
+    const fileBytes = new Uint8Array(sample.file.bytes);
+    const fileBuffer = fileBytes.buffer.slice(fileBytes.byteOffset, fileBytes.byteOffset + fileBytes.byteLength) as ArrayBuffer;
+    const fileBlob = new Blob([fileBuffer], { type: sample.file.mime });
+    await cacheResourceBlob(sample.file.resource.id, fileBlob, sample.file.mime);
+    return ok(
+      { project: clone(saved) },
+      [
+        { method: "POST", path: "/api/sample-project" },
+        {
+          method: "POST",
+          path: `/api/projects/${ws.project.id}/resources/upload`,
+          upload: {
+            resourceId: sample.file.resource.id,
+            projectId: ws.project.id,
+            filename: sample.file.title,
+            mime: sample.file.mime,
+            blob: fileBlob,
+          },
+        },
+      ],
+      201,
+    );
+  }
 
   /* --------------------------------- Projects -------------------------------- */
   if (segs[0] === "projects" && segs.length === 1) {
@@ -632,7 +668,8 @@ async function route(st: LocalState, method: string, segs: string[], url: URL, p
       const fileIds = ws.resources.filter((resource) => resource.kind === "file").map((resource) => resource.id);
       st.workspaces.delete(id);
       st.projects = st.projects.filter((project) => project.id !== id);
-      await Promise.all([deleteWorkspaceRecord(id), persistProjects()]);
+      st.tombstones.projects[id] = nowIso();
+      await Promise.all([deleteWorkspaceRecord(id), persistProjects(), persistTombstones()]);
       await Promise.all(fileIds.map((fileId) => removeCachedResource(fileId)));
       return ok({ ok: true }, sync({ method: "DELETE", path: `/api/projects/${id}` }));
     }
@@ -1018,7 +1055,7 @@ async function route(st: LocalState, method: string, segs: string[], url: URL, p
         await commitWorkspace(st, ws, nowIso());
       } else {
         st.inbox = st.inbox.filter((entry) => entry.id !== id);
-        await persistInbox();
+        await Promise.all([persistInbox(), tombstone("inbox", id)]);
       }
       return ok({ ok: true }, sync({ method: "DELETE", path: `/api/inbox/${id}` }));
     }
@@ -1032,6 +1069,7 @@ async function route(st: LocalState, method: string, segs: string[], url: URL, p
     }
     let item: InboxItem | undefined = st.inbox.find((entry) => entry.id === id);
     let sourceWs: Workspace | null = null;
+    const fromGlobalInbox = Boolean(item);
     if (!item) {
       for (const ws of st.workspaces.values()) {
         const found = ws.inbox.find((entry) => entry.id === id);
@@ -1169,10 +1207,22 @@ async function route(st: LocalState, method: string, segs: string[], url: URL, p
         : { ...syncBody, checklist_id: checklistId, checklist_item_id: itemId };
     }
 
-    if (sourceWs) sourceWs.inbox = sourceWs.inbox.filter((entry) => entry.id !== id);
-    else st.inbox = st.inbox.filter((entry) => entry.id !== id);
+    if (sourceWs) {
+      sourceWs.inbox = sourceWs.inbox.filter((entry) => entry.id !== id);
+      if (sourceWs.project.id !== ws.project.id) {
+        sourceWs.project.updated_at = ts;
+        st.workspaces.set(sourceWs.project.id, recalcWorkspace(sourceWs));
+        await persistWorkspace(sourceWs.project.id);
+      }
+    } else {
+      st.inbox = st.inbox.filter((entry) => entry.id !== id);
+      if (fromGlobalInbox) {
+        st.tombstones.inbox[id] = ts;
+        await persistTombstones();
+      }
+      await persistInbox();
+    }
     await commitWorkspace(st, ws, ts);
-    if (!sourceWs) await persistInbox();
     return ok({ converted: created, type, project_id: projectId, inbox_id: id }, sync({ method: "POST", path: `/api/inbox/${id}/convert`, body: syncBody }));
   }
 

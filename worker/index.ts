@@ -1,19 +1,21 @@
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { AuthUser } from "../shared/auth";
 import { ApiError } from "./lib/http";
-import { ensureSchema } from "./schema";
-import checklists from "./routes/checklists";
-import exporter from "./routes/export";
-import ideas from "./routes/ideas";
-import importer from "./routes/import";
-import inbox from "./routes/inbox";
-import projects from "./routes/projects";
-import prompts from "./routes/prompts";
-import resources from "./routes/resources";
-import roadmap from "./routes/roadmap";
-import search from "./routes/search";
+import { verifyAccessToken } from "./lib/supabase";
+import auth from "./routes/auth";
+import cloud from "./routes/cloud";
+import files from "./routes/files";
 
-const app = new Hono<{ Bindings: Env }>();
+type AppEnv = {
+  Bindings: Env;
+  Variables: {
+    userId: string;
+    username: string;
+  };
+};
+
+const app = new Hono<AppEnv>();
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -26,16 +28,12 @@ app.use("*", async (c, next) => {
   await next();
 });
 
-// Block cross-site writes. The API is zero-auth in V1, so a page on another
-// origin must not be able to change data (CSRF). Non-browser clients that send
-// no Origin header still work.
+// Block cross-site writes. Supabase sessions are bearer tokens, not cookies,
+// but this still stops another site from using a visitor's browser as a proxy.
 app.use("/api/*", async (c, next) => {
   if (MUTATING_METHODS.has(c.req.method)) {
     const origin = c.req.header("origin");
     const fetchSite = c.req.header("sec-fetch-site");
-    // Sec-Fetch-Site is set by the browser and cannot be forged by page script.
-    // Prefer it when present, since reverse proxies may rewrite the URL host.
-    // Fall back to comparing Origin with the request host for older clients.
     let crossSite = false;
     if (fetchSite) {
       crossSite = fetchSite !== "same-origin" && fetchSite !== "none";
@@ -56,56 +54,37 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 
-// Make sure the D1 schema exists before any API request touches the database.
-app.use("/api/*", async (c, next) => {
-  await ensureSchema(c.env.DB);
-  await next();
-});
-
-// Replay-safe writes: a queued offline edit carries a stable mutation id. If
-// the same edit arrives again after a lost response, return the stored result
-// instead of applying it twice.
-const MUTATION_ID_RE = /^[A-Za-z0-9_-]{8,80}$/;
-app.use("/api/*", async (c, next) => {
-  if (!MUTATING_METHODS.has(c.req.method)) return next();
-  const mutationId = c.req.header("x-devpad-mutation-id");
-  if (!mutationId || !MUTATION_ID_RE.test(mutationId)) return next();
-  const db = c.env.DB;
-  const cached = await db
-    .prepare("SELECT status, response FROM mutations WHERE id = ?")
-    .bind(mutationId)
-    .first<{ status: number; response: string }>();
-  if (cached) {
-    return new Response(cached.response, {
-      status: cached.status,
-      headers: { "Content-Type": "application/json; charset=utf-8", "X-DevPad-Replay": "1" },
-    });
-  }
-  await next();
-  const response = c.res;
-  if (response && response.ok && (response.headers.get("content-type") ?? "").includes("application/json")) {
-    const bodyText = await response.clone().text();
-    await db
-      .prepare("INSERT OR IGNORE INTO mutations (id, status, response, created_at) VALUES (?, ?, ?, ?)")
-      .bind(mutationId, response.status, bodyText, new Date().toISOString())
-      .run()
-      .catch(() => undefined);
-  }
-});
-
-const api = new Hono<{ Bindings: Env }>();
+const api = new Hono<AppEnv>();
 
 api.get("/health", (c) => c.json({ ok: true, app: "devpad", time: new Date().toISOString() }));
-api.route("/", projects);
-api.route("/", inbox);
-api.route("/", prompts);
-api.route("/", roadmap);
-api.route("/", ideas);
-api.route("/", checklists);
-api.route("/", resources);
-api.route("/", search);
-api.route("/", exporter);
-api.route("/", importer);
+
+// Auth routes talk to Supabase directly and do not need an existing session.
+api.route("/", auth);
+
+// Everything else requires a valid Supabase access token.
+api.use("/*", async (c, next) => {
+  const header = c.req.header("authorization") ?? "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!token) {
+    return c.json({ error: { code: "unauthorized", message: "Sign in to continue." } }, 401);
+  }
+  let user: AuthUser | null;
+  try {
+    user = await verifyAccessToken(c.env, token);
+  } catch (error) {
+    console.error("Auth check failed", error instanceof Error ? error.message : String(error));
+    return c.json({ error: { code: "auth_unavailable", message: "Sign-in service is unavailable. Try again in a moment." } }, 503);
+  }
+  if (!user) {
+    return c.json({ error: { code: "unauthorized", message: "Your session expired. Sign in again." } }, 401);
+  }
+  c.set("userId", user.id);
+  c.set("username", user.username);
+  await next();
+});
+
+api.route("/", cloud);
+api.route("/", files);
 
 app.route("/api", api);
 

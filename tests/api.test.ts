@@ -1,667 +1,702 @@
-import { env, SELF } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ProjectSummary, Resource, Workspace } from "../shared/types";
+import app from "../worker/index";
 
 const BASE = "https://devpad.test";
+const SUPABASE = "https://supabase.test";
+const ANON_KEY = "anon-key-for-tests";
+const SERVICE_KEY = "service-key-for-tests";
 
-const DB = (env as unknown as { DB: D1Database }).DB;
+const appEnv = {
+  SUPABASE_URL: SUPABASE,
+  SUPABASE_ANON_KEY: ANON_KEY,
+  SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY,
+} as unknown as Env;
 
-async function countChunks(resourceId: string): Promise<number> {
-  const row = await DB.prepare("SELECT COUNT(*) AS n FROM file_chunks WHERE resource_id = ?")
-    .bind(resourceId)
-    .first<{ n: number }>();
-  return row?.n ?? 0;
+interface FakeUser {
+  id: string;
+  email: string;
+  password: string;
+  username: string;
 }
 
-async function digestHex(bytes: Uint8Array): Promise<string> {
-  const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-  const digest = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+interface FakeSession {
+  userId: string;
+  refresh: string;
 }
 
-interface JsonResponse {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  [key: string]: any;
+interface FakeWorkspaceRow {
+  state: unknown;
+  revision: number;
+  updated_at: string | null;
 }
 
-async function call(path: string, init?: RequestInit): Promise<{ status: number; body: JsonResponse }> {
-  const response = await SELF.fetch(`${BASE}${path}`, init);
-  const text = await response.text();
-  let body: JsonResponse = {};
-  try {
-    body = text ? (JSON.parse(text) as JsonResponse) : {};
-  } catch {
-    body = { raw: text };
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+}
+
+/** In-memory stand-in for the Supabase Auth, PostgREST, and Storage endpoints DevPad calls. */
+class FakeSupabase {
+  usersByEmail = new Map<string, FakeUser>();
+  usersById = new Map<string, FakeUser>();
+  profiles = new Map<string, string>();
+  sessions = new Map<string, FakeSession>();
+  refreshToAccess = new Map<string, string>();
+  workspaces = new Map<string, FakeWorkspaceRow>();
+  objects = new Map<string, { bytes: Uint8Array<ArrayBuffer>; contentType: string }>();
+  calls: string[] = [];
+
+  reset(): void {
+    this.usersByEmail.clear();
+    this.usersById.clear();
+    this.profiles.clear();
+    this.sessions.clear();
+    this.refreshToAccess.clear();
+    this.workspaces.clear();
+    this.objects.clear();
+    this.calls = [];
   }
-  return { status: response.status, body };
+
+  /** Simulate an auth user with no profile row, e.g. a half-finished signup. */
+  addRawUser(email: string, username: string): FakeUser {
+    const user: FakeUser = { id: crypto.randomUUID(), email, password: "password123", username };
+    this.usersByEmail.set(email, user);
+    this.usersById.set(user.id, user);
+    return user;
+  }
+
+  issueSession(user: FakeUser): Record<string, unknown> {
+    const access = `access-${crypto.randomUUID()}`;
+    const refresh = `refresh-${crypto.randomUUID()}`;
+    this.sessions.set(access, { userId: user.id, refresh });
+    this.refreshToAccess.set(refresh, access);
+    return {
+      access_token: access,
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      refresh_token: refresh,
+      user: { id: user.id, email: user.email, user_metadata: { username: user.username } },
+    };
+  }
+
+  private bearer(request: Request): string {
+    const header = request.headers.get("authorization") ?? "";
+    return header.startsWith("Bearer ") ? header.slice(7) : "";
+  }
+
+  private authUser(request: Request): FakeUser | null {
+    const access = this.bearer(request);
+    const session = this.sessions.get(access);
+    if (!session) return null;
+    return this.usersById.get(session.userId) ?? null;
+  }
+
+  async handle(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    const request = new Request(String(input), init);
+    const url = new URL(request.url);
+    if (url.origin !== SUPABASE) throw new Error(`Unexpected outbound request: ${request.url}`);
+    const path = url.pathname;
+    const method = request.method;
+    this.calls.push(`${method} ${path}`);
+    const apikey = request.headers.get("apikey");
+
+    if (path === "/auth/v1/token") {
+      if (apikey !== ANON_KEY) return json({ message: "Invalid API key" }, 401);
+      const grant = url.searchParams.get("grant_type");
+      const body = (await request.json().catch(() => ({}))) as { email?: string; password?: string; refresh_token?: string };
+      if (grant === "password") {
+        const user = body.email ? this.usersByEmail.get(body.email.toLowerCase()) : undefined;
+        if (!user || user.password !== body.password) {
+          return json({ error_code: "invalid_credentials", msg: "Invalid login credentials" }, 400);
+        }
+        return json(this.issueSession(user));
+      }
+      if (grant === "refresh_token") {
+        const refresh = body.refresh_token ?? "";
+        const oldAccess = this.refreshToAccess.get(refresh);
+        const session = oldAccess ? this.sessions.get(oldAccess) : undefined;
+        if (!oldAccess || !session) {
+          return json({ error_code: "refresh_token_not_found", msg: "Invalid Refresh Token: Refresh Token Not Found" }, 400);
+        }
+        this.sessions.delete(oldAccess);
+        this.refreshToAccess.delete(refresh);
+        const user = this.usersById.get(session.userId);
+        if (!user) return json({ error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" }, 400);
+        return json(this.issueSession(user));
+      }
+      return json({ error_code: "unsupported_grant_type", msg: "Unsupported grant type" }, 400);
+    }
+
+    if (path === "/auth/v1/user" && method === "GET") {
+      if (apikey !== ANON_KEY) return json({ message: "Invalid API key" }, 401);
+      const user = this.authUser(request);
+      if (!user) return json({ message: "invalid JWT: unable to parse or verify signature" }, 401);
+      return json({ id: user.id, email: user.email, user_metadata: { username: user.username } });
+    }
+
+    if (path === "/auth/v1/logout" && method === "POST") {
+      if (apikey !== ANON_KEY) return json({ message: "Invalid API key" }, 401);
+      const access = this.bearer(request);
+      const session = this.sessions.get(access);
+      if (session) {
+        this.refreshToAccess.delete(session.refresh);
+        this.sessions.delete(access);
+      }
+      return new Response(null, { status: 204 });
+    }
+
+    if (path === "/auth/v1/admin/users" && method === "POST") {
+      if (apikey !== SERVICE_KEY) return json({ message: "Invalid API key" }, 401);
+      const body = (await request.json()) as { email: string; password: string; user_metadata?: { username?: string } };
+      const email = body.email.toLowerCase();
+      if (this.usersByEmail.has(email)) {
+        return json({ error_code: "email_exists", msg: "A user with this email address has already been registered" }, 422);
+      }
+      const username = body.user_metadata?.username ?? email.split("@")[0];
+      const user: FakeUser = { id: crypto.randomUUID(), email, password: body.password, username };
+      this.usersByEmail.set(email, user);
+      this.usersById.set(user.id, user);
+      this.profiles.set(username, user.id);
+      return json({ id: user.id, email, user_metadata: { username } });
+    }
+
+    if (path === "/rest/v1/profiles" && method === "GET") {
+      if (apikey !== SERVICE_KEY) return json({ message: "Invalid API key" }, 401);
+      const filter = url.searchParams.get("username") ?? "";
+      const username = decodeURIComponent(filter.replace(/^eq\./, ""));
+      const id = this.profiles.get(username);
+      return json(id ? [{ id }] : []);
+    }
+
+    if (path === "/rest/v1/user_workspaces") {
+      if (apikey !== SERVICE_KEY) return json({ message: "Invalid API key" }, 401);
+      if (method === "GET") {
+        const filter = url.searchParams.get("user_id") ?? "";
+        const userId = decodeURIComponent(filter.replace(/^eq\./, ""));
+        const row = this.workspaces.get(userId);
+        return json(row ? [{ user_id: userId, ...row }] : []);
+      }
+      if (method === "POST") {
+        const body = (await request.json()) as { user_id: string; state: unknown; revision: number; updated_at: string | null };
+        if (this.workspaces.has(body.user_id)) return json({ code: "23505", message: "duplicate key value" }, 409);
+        const row: FakeWorkspaceRow = { state: body.state, revision: body.revision, updated_at: body.updated_at };
+        this.workspaces.set(body.user_id, row);
+        return json([{ user_id: body.user_id, ...row }]);
+      }
+      if (method === "PATCH") {
+        const userFilter = url.searchParams.get("user_id") ?? "";
+        const revisionFilter = url.searchParams.get("revision") ?? "eq.0";
+        const userId = decodeURIComponent(userFilter.replace(/^eq\./, ""));
+        const revision = Number(revisionFilter.replace(/^eq\./, ""));
+        const row = this.workspaces.get(userId);
+        if (!row || row.revision !== revision) return json([]); // zero rows updated: compare-and-swap lost
+        const body = (await request.json()) as { state: unknown; revision: number; updated_at: string | null };
+        row.state = body.state;
+        row.revision = body.revision;
+        row.updated_at = body.updated_at;
+        return json([{ user_id: userId, ...row }]);
+      }
+    }
+
+    const storagePrefix = "/storage/v1/object/devpad-files";
+    if (path.startsWith(storagePrefix)) {
+      if (apikey !== SERVICE_KEY) return json({ message: "Invalid API key" }, 401);
+      if (path === storagePrefix && method === "DELETE") {
+        const body = (await request.json()) as { prefixes?: string[] };
+        for (const prefix of body.prefixes ?? []) this.objects.delete(decodeURIComponent(prefix));
+        return json([]);
+      }
+      const key = decodeURIComponent(path.slice(storagePrefix.length + 1));
+      if ((method === "POST" || method === "PUT") && key) {
+        const bytes = new Uint8Array(await request.arrayBuffer());
+        this.objects.set(key, { bytes, contentType: request.headers.get("content-type") ?? "application/octet-stream" });
+        return json({ Key: key });
+      }
+      if (method === "GET" && key) {
+        const object = this.objects.get(key);
+        if (!object) return json({ statusCode: "404", error: "not_found", message: "Object not found" }, 404);
+        return new Response(object.bytes, {
+          status: 200,
+          headers: { "content-type": object.contentType, "content-length": String(object.bytes.byteLength) },
+        });
+      }
+    }
+
+    return json({ message: `Unhandled fake Supabase request: ${method} ${path}` }, 404);
+  }
 }
 
-const post = (path: string, data: unknown) =>
-  call(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
+const fake = new FakeSupabase();
 
-const patch = (path: string, data: unknown) =>
-  call(path, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
+beforeEach(() => {
+  fake.reset();
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => fake.handle(input, init));
+});
 
-describe("DevPad API", () => {
-  it("supports the full project workflow", async () => {
-    // Health and empty state
-    const healthRes = await SELF.fetch(`${BASE}/api/health`);
-    expect(healthRes.status).toBe(200);
-    expect(healthRes.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(healthRes.headers.get("x-frame-options")).toBe("DENY");
-    expect(healthRes.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
-    const health = { status: healthRes.status, body: (await healthRes.json()) as JsonResponse };
-    expect(health.body.ok).toBe(true);
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
-    const empty = await call("/api/projects");
-    expect(empty.status).toBe(200);
-    expect(empty.body.projects).toEqual([]);
+type Json = Record<string, any>;
 
-    // CSRF hardening: non-JSON and cross-site writes are rejected
-    const wrongType = await call("/api/projects", {
-      method: "POST",
-      headers: { "Content-Type": "text/plain" },
-      body: JSON.stringify({ name: "Sneaky" }),
+interface CallOptions {
+  method?: string;
+  token?: string;
+  body?: unknown;
+  form?: FormData;
+  headers?: Record<string, string>;
+}
+
+async function call(path: string, options: CallOptions = {}): Promise<{ response: Response; status: number; data: Json }> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    Origin: BASE,
+    "Sec-Fetch-Site": "same-origin",
+    ...(options.headers ?? {}),
+  };
+  if (options.token) headers.Authorization = `Bearer ${options.token}`;
+  let body: BodyInit | undefined;
+  if (options.form) {
+    body = options.form;
+  } else if (options.body !== undefined) {
+    if (!Object.keys(headers).some((key) => key.toLowerCase() === "content-type")) {
+      headers["Content-Type"] = "application/json";
+    }
+    body = typeof options.body === "string" ? options.body : JSON.stringify(options.body);
+  }
+  const method = options.method ?? (body !== undefined ? "POST" : "GET");
+  const response = await app.request(`${BASE}${path}`, { method, headers, body }, appEnv);
+  const text = await response.text();
+  let data: Json = {};
+  try {
+    data = text ? (JSON.parse(text) as Json) : {};
+  } catch {
+    data = { raw: text };
+  }
+  return { response, status: response.status, data };
+}
+
+async function registerUser(username: string, password = "password123"): Promise<Json> {
+  const result = await call("/api/auth/register", { body: { username, password } });
+  expect(result.status).toBe(201);
+  return result.data;
+}
+
+function makeProject(id: string, name: string, updatedAt: string): ProjectSummary {
+  return {
+    id,
+    name,
+    slug: id,
+    summary: "Test project",
+    status: "building",
+    tech_stack: [],
+    tags: [],
+    color: "teal",
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: updatedAt,
+    progress: 0,
+    counts: {
+      prompts: 0,
+      ideas: 0,
+      cards: 0,
+      cards_done: 0,
+      checklist_items: 0,
+      checklist_done: 0,
+      inbox: 0,
+      resources: 0,
+      milestones: 0,
+      checklists: 0,
+    },
+  };
+}
+
+function makeWorkspace(id: string, name: string, updatedAt: string, resources: Resource[] = []): Workspace {
+  return {
+    project: makeProject(id, name, updatedAt),
+    columns: [],
+    inbox: [],
+    prompts: [],
+    milestones: [],
+    ideas: [],
+    cards: [],
+    checklists: [],
+    resources,
+  };
+}
+
+function cloudState(workspaces: Workspace[], extra: Json = {}): Json {
+  return {
+    projects: workspaces.map((entry) => entry.project),
+    inbox: [],
+    workspaces: Object.fromEntries(workspaces.map((entry) => [entry.project.id, entry])),
+    tombstones: { projects: {}, inbox: {} },
+    ...extra,
+  };
+}
+
+describe("Worker API and security", () => {
+  it("serves health headers and blocks cross-site writes and unauthenticated API calls", async () => {
+    const health = await call("/api/health");
+    expect(health.status).toBe(200);
+    expect(health.data.ok).toBe(true);
+    expect(health.data.app).toBe("devpad");
+    expect(health.response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(health.response.headers.get("x-frame-options")).toBe("DENY");
+    expect(health.response.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
+
+    const crossOrigin = await call("/api/auth/login", {
+      body: { username: "alice", password: "password123" },
+      headers: { Origin: "https://evil.example", "Sec-Fetch-Site": "" },
     });
-    expect(wrongType.status).toBe(415);
-    const crossSite = await call("/api/projects", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Origin: "https://evil.example" },
-      body: JSON.stringify({ name: "Sneaky" }),
-    });
-    expect(crossSite.status).toBe(403);
-    const crossSiteFetch = await call("/api/inbox", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Sec-Fetch-Site": "cross-site" },
-      body: JSON.stringify({ content: "Sneaky" }),
+    expect(crossOrigin.status).toBe(403);
+    expect(crossOrigin.data.error.message).toContain("Cross-site");
+
+    const crossSiteFetch = await call("/api/auth/login", {
+      body: { username: "alice", password: "password123" },
+      headers: { "Sec-Fetch-Site": "cross-site" },
     });
     expect(crossSiteFetch.status).toBe(403);
-    const sameSite = await call("/api/projects", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Origin: BASE, "Sec-Fetch-Site": "same-origin" },
-      body: JSON.stringify({ name: "Same origin ok" }),
+
+    const wrongType = await call("/api/auth/login", {
+      body: JSON.stringify({ username: "alice", password: "password123" }),
+      headers: { "Content-Type": "text/plain" },
     });
-    expect(sameSite.status).toBe(201);
-    await call(`/api/projects/${sameSite.body.project.id}`, { method: "DELETE" });
+    expect(wrongType.status).toBe(415);
 
-    // Create a project with de-duplicated lists and default columns
-    const created = await post("/api/projects", {
-      name: "Test App",
-      summary: "A project used by tests",
-      tags: ["alpha", "Alpha", " beta "],
-      tech_stack: ["React", "react", "TypeScript"],
-      color: "teal",
-    });
-    expect(created.status).toBe(201);
-    const project = created.body.project;
-    expect(project.slug).toBe("test-app");
-    expect(project.tags).toEqual(["alpha", "beta"]);
-    expect(project.tech_stack).toEqual(["React", "TypeScript"]);
-    expect(project.progress).toBe(0);
-    const projectId = project.id as string;
+    const noToken = await call("/api/cloud/state");
+    expect(noToken.status).toBe(401);
+    expect(noToken.data.error.code).toBe("unauthorized");
 
-    // Duplicate names get unique slugs
-    const second = await post("/api/projects", { name: "Test App" });
-    expect(second.status).toBe(201);
-    expect(second.body.project.slug).toBe("test-app-2");
-    await call(`/api/projects/${second.body.project.id}`, { method: "DELETE" });
+    const badToken = await call("/api/cloud/state", { token: "not-a-real-token" });
+    expect(badToken.status).toBe(401);
+    expect(badToken.data.error.message).toContain("session expired");
 
-    // Validation errors are clear
-    const invalid = await post("/api/projects", { name: "   " });
-    expect(invalid.status).toBe(400);
-    expect(String(invalid.body.error.message)).toContain("name");
+    const unknownNoAuth = await call("/api/nope");
+    expect(unknownNoAuth.status).toBe(401);
 
-    // Workspace has default columns
-    const workspace = await call(`/api/projects/${projectId}`);
-    expect(workspace.status).toBe(200);
-    expect(workspace.body.columns.map((c: JsonResponse) => c.name)).toEqual([
-      "Backlog",
-      "Next up",
-      "In progress",
-      "Testing",
-      "Done",
-    ]);
-    const columns = workspace.body.columns as JsonResponse[];
-    const backlog = columns[0];
-    const nextUp = columns[1];
-    const done = columns[4];
-
-    // Inbox capture, edit, convert
-    const captured = await post("/api/inbox", {
-      project_id: projectId,
-      content: "Try a circular progress ring\nwith a calm blue fill",
-    });
-    expect(captured.status).toBe(201);
-    const inboxItem = captured.body.item;
-    expect(inboxItem.item_type_hint).toBe("note");
-
-    const edited = await patch(`/api/inbox/${inboxItem.id}`, { item_type_hint: "idea" });
-    expect(edited.body.item.item_type_hint).toBe("idea");
-
-    const convertedIdea = await post(`/api/inbox/${inboxItem.id}/convert`, { type: "idea" });
-    expect(convertedIdea.status).toBe(200);
-    expect(convertedIdea.body.type).toBe("idea");
-    expect(convertedIdea.body.converted.title).toBe("Try a circular progress ring");
-
-    // Global inbox item requires a project to convert
-    const globalItem = await post("/api/inbox", { content: "Global thought" });
-    expect(globalItem.status).toBe(201);
-    expect(globalItem.body.item.project_id).toBeNull();
-    const globalSearch = await call("/api/search?q=Global%20thought");
-    expect(globalSearch.status).toBe(200);
-    expect(
-      globalSearch.body.results.some((r: JsonResponse) => r.type === "inbox" && r.project_id === "" && r.project_name === "Global inbox"),
-    ).toBe(true);
-    const noProject = await post(`/api/inbox/${globalItem.body.item.id}/convert`, { type: "prompt" });
-    expect(noProject.status).toBe(400);
-    const convertedGlobal = await post(`/api/inbox/${globalItem.body.item.id}/convert`, {
-      type: "prompt",
-      project_id: projectId,
-    });
-    expect(convertedGlobal.status).toBe(200);
-    const globalInbox = await call("/api/inbox");
-    expect(globalInbox.body.items).toEqual([]);
-
-    // Prompts + versions
-    const promptRes = await post(`/api/projects/${projectId}/prompts`, {
-      title: "UI prompt",
-      body: "Build a dashboard with {{goal}} oz",
-      tags: ["ui"],
-      target_tool: "Cursor",
-    });
-    expect(promptRes.status).toBe(201);
-    const prompt = promptRes.body.prompt;
-    expect(prompt.version).toBe(1);
-
-    const editedPrompt = await patch(`/api/prompts/${prompt.id}`, { body: "Build a dashboard with {{goal}} oz, v1 edits" });
-    expect(editedPrompt.status).toBe(200);
-    expect(editedPrompt.body.prompt.body).toContain("v1 edits");
-
-    const v2Res = await post(`/api/prompts/${prompt.id}/versions`, { body: "Build a dashboard with {{goal}} oz, v2" });
-    expect(v2Res.status).toBe(201);
-    const v2 = v2Res.body.prompt;
-    expect(v2.version).toBe(2);
-    expect(v2.parent_prompt_id).toBe(prompt.id);
-
-    const oldEdit = await patch(`/api/prompts/${prompt.id}`, { title: "Nope" });
-    expect(oldEdit.status).toBe(409);
-
-    const v3Res = await post(`/api/prompts/${v2.id}/versions`, {});
-    expect(v3Res.status).toBe(201);
-    expect(v3Res.body.prompt.version).toBe(3);
-
-    // Ideas + promotion
-    const ideaRes = await post(`/api/projects/${projectId}/ideas`, {
-      title: "Daily goal calculator",
-      description_md: "**weight / 2** ounces",
-      priority: "must",
-      effort: "S",
-    });
-    expect(ideaRes.status).toBe(201);
-    const idea = ideaRes.body.idea;
-
-    const promoted = await post(`/api/ideas/${idea.id}/promote`, {});
-    expect(promoted.status).toBe(201);
-    expect(promoted.body.column_id).toBe(nextUp.id);
-    expect(promoted.body.idea.status).toBe("promoted");
-    const promotedCardId = promoted.body.card.id as string;
-
-    const promotedAgain = await post(`/api/ideas/${idea.id}/promote`, {});
-    expect(promotedAgain.status).toBe(409);
-
-    // Milestones
-    const milestoneRes = await post(`/api/projects/${projectId}/milestones`, {
-      title: "MVP",
-      description: "First usable version",
-      start_date: "2026-12-01",
-      target_date: "2026-12-20",
-    });
-    expect(milestoneRes.status).toBe(201);
-    const milestone = milestoneRes.body.milestone;
-    expect(milestone.start_date).toBe("2026-12-01");
-
-    const badDates = await post(`/api/projects/${projectId}/milestones`, {
-      title: "Broken",
-      start_date: "2026-12-20",
-      target_date: "2026-12-01",
-    });
-    expect(badDates.status).toBe(400);
-
-    // Cards: create, patch, reorder, delete + idea unlink
-    const cardRes = await post(`/api/projects/${projectId}/cards`, {
-      title: "Wireframe",
-      column_id: backlog.id,
-      milestone_id: milestone.id,
-      tags: ["design"],
-    });
-    expect(cardRes.status).toBe(201);
-    const card = cardRes.body.card;
-
-    const movedCard = await patch(`/api/cards/${card.id}`, { milestone_id: null, column_id: done.id });
-    expect(movedCard.status).toBe(200);
-    expect(movedCard.body.card.milestone_id).toBeNull();
-    expect(movedCard.body.card.column_id).toBe(done.id);
-
-    const reorder = await post(`/api/projects/${projectId}/cards/reorder`, {
-      cards: [
-        { id: card.id, column_id: backlog.id, position: 1 },
-        { id: promotedCardId, column_id: nextUp.id, position: 1 },
-      ],
-    });
-    expect(reorder.status).toBe(200);
-
-    // Progress should reflect done cards and checklist items
-    const afterBoard = await call(`/api/projects/${projectId}`);
-    expect(afterBoard.body.project.counts.cards).toBe(2);
-    expect(afterBoard.body.project.counts.cards_done).toBe(0);
-
-    // Columns: add, rename, mark done, move, delete
-    const newColumn = await post(`/api/projects/${projectId}/columns`, { name: "Blocked" });
-    expect(newColumn.status).toBe(201);
-    const blockedId = newColumn.body.column.id as string;
-    const renamed = await patch(`/api/columns/${blockedId}`, { name: "Waiting", is_done: false });
-    expect(renamed.body.column.name).toBe("Waiting");
-    const movedLeft = await post(`/api/columns/${blockedId}/move`, { direction: "left" });
-    expect(movedLeft.status).toBe(200);
-    expect(movedLeft.body.columns[4].id).toBe(blockedId);
-    const deletedColumn = await call(`/api/columns/${blockedId}`, { method: "DELETE" });
-    expect(deletedColumn.status).toBe(200);
-
-    // Checklists: nested items, toggle, reorder, move
-    const checklistRes = await post(`/api/projects/${projectId}/checklists`, { title: "Launch prep" });
-    expect(checklistRes.status).toBe(201);
-    const checklist = checklistRes.body.checklist;
-
-    const itemA = (await post(`/api/checklists/${checklist.id}/items`, { label: "First" })).body.item;
-    const itemB = (await post(`/api/checklists/${checklist.id}/items`, { label: "Second" })).body.item;
-    const subItem = (await post(`/api/checklists/${checklist.id}/items`, { label: "Child", parent_id: itemA.id })).body.item;
-    expect(subItem.parent_id).toBe(itemA.id);
-
-    const tooDeep = await post(`/api/checklists/${checklist.id}/items`, { label: "Grandchild", parent_id: subItem.id });
-    expect(tooDeep.status).toBe(400);
-
-    const toggled = await patch(`/api/checklist-items/${itemB.id}`, { is_done: true });
-    expect(toggled.body.item.is_done).toBe(true);
-
-    const movedUp = await post(`/api/checklist-items/${itemB.id}/move`, { direction: "up" });
-    expect(movedUp.status).toBe(200);
-
-    // Delete a card unlinks the promoted idea
-    const deletedCard = await call(`/api/cards/${promotedCardId}`, { method: "DELETE" });
-    expect(deletedCard.status).toBe(200);
-    const afterDelete = await call(`/api/projects/${projectId}`);
-    const unlinkedIdea = afterDelete.body.ideas.find((entry: JsonResponse) => entry.id === idea.id);
-    expect(unlinkedIdea.promoted_card_id).toBeNull();
-    expect(unlinkedIdea.status).toBe("open");
-
-    // Progress: card is in Backlog now (not done), one checklist item done
-    expect(afterDelete.body.ideas.length).toBeGreaterThan(0);
-
-    // Resources: link + upload + download + delete
-    const linkRes = await post(`/api/projects/${projectId}/resources/link`, {
-      title: "Docs",
-      url: "https://example.com/docs",
-    });
-    expect(linkRes.status).toBe(201);
-    const badLink = await post(`/api/projects/${projectId}/resources/link`, { url: "javascript:alert(1)" });
-    expect(badLink.status).toBe(400);
-
-    const form = new FormData();
-    form.append("file", new File(["# Notes\n\nHello **world**"], "notes.md", { type: "text/markdown" }));
-    const uploadRes = await SELF.fetch(`${BASE}/api/projects/${projectId}/resources/upload`, {
-      method: "POST",
-      body: form,
-    });
-    expect(uploadRes.status).toBe(201);
-    const uploadBody = (await uploadRes.json()) as JsonResponse;
-    const fileResource = uploadBody.resource;
-    expect(fileResource.mime_type).toBe("text/markdown");
-    expect(await countChunks(fileResource.id)).toBe(1);
-
-    const fileRes = await SELF.fetch(`${BASE}/api/resources/${fileResource.id}/file`);
-    expect(fileRes.status).toBe(200);
-    expect(fileRes.headers.get("content-type")).toContain("text/plain");
-    expect(await fileRes.text()).toContain("Hello **world**");
-
-    const downloadRes = await SELF.fetch(`${BASE}/api/resources/${fileResource.id}/file?download=1`);
-    expect(downloadRes.headers.get("content-disposition")).toContain("attachment");
-
-    // A 10 MB file is split into chunks and streams back byte for byte
-    const bigBytes = new Uint8Array(10 * 1024 * 1024);
-    for (let i = 0; i < bigBytes.byteLength; i += 1) bigBytes[i] = (i * 31 + 7) % 251;
-    const bigForm = new FormData();
-    bigForm.append("file", new File([bigBytes], "big-notes.txt", { type: "text/plain" }));
-    const bigUploadRes = await SELF.fetch(`${BASE}/api/projects/${projectId}/resources/upload`, {
-      method: "POST",
-      body: bigForm,
-    });
-    expect(bigUploadRes.status).toBe(201);
-    const bigResource = ((await bigUploadRes.json()) as JsonResponse).resource;
-    expect(bigResource.size_bytes).toBe(bigBytes.byteLength);
-    expect(await countChunks(bigResource.id)).toBe(40);
-
-    const bigDownloadRes = await SELF.fetch(`${BASE}/api/resources/${bigResource.id}/file?download=1`);
-    expect(bigDownloadRes.status).toBe(200);
-    const downloadedBytes = new Uint8Array(await bigDownloadRes.arrayBuffer());
-    expect(downloadedBytes.byteLength).toBe(bigBytes.byteLength);
-    expect(await digestHex(downloadedBytes)).toBe(await digestHex(bigBytes));
-
-    // Files over the 10 MB limit are rejected
-    const tooBigForm = new FormData();
-    tooBigForm.append("file", new File([new Uint8Array(10 * 1024 * 1024 + 1)], "too-big.txt", { type: "text/plain" }));
-    const tooBigRes = await SELF.fetch(`${BASE}/api/projects/${projectId}/resources/upload`, {
-      method: "POST",
-      body: tooBigForm,
-    });
-    expect(tooBigRes.status).toBe(413);
-
-    // Removing a file removes its stored chunks
-    const deleteBig = await call(`/api/resources/${bigResource.id}`, { method: "DELETE" });
-    expect(deleteBig.status).toBe(200);
-    expect(await countChunks(bigResource.id)).toBe(0);
-
-    // A file row with missing chunks or a wrong recorded size fails with a clear error
-    const brokenForm = new FormData();
-    brokenForm.append("file", new File(["temporary"], "broken.txt", { type: "text/plain" }));
-    const brokenUpload = await SELF.fetch(`${BASE}/api/projects/${projectId}/resources/upload`, { method: "POST", body: brokenForm });
-    const brokenResource = ((await brokenUpload.json()) as JsonResponse).resource;
-    await DB.prepare("DELETE FROM file_chunks WHERE resource_id = ?").bind(brokenResource.id).run();
-    const brokenGet = await SELF.fetch(`${BASE}/api/resources/${brokenResource.id}/file`);
-    expect(brokenGet.status).toBe(500);
-    const brokenBody = (await brokenGet.json()) as JsonResponse;
-    expect(String(brokenBody.error.message)).toContain("incomplete");
-    await call(`/api/resources/${brokenResource.id}`, { method: "DELETE" });
-
-    const sizeForm = new FormData();
-    sizeForm.append("file", new File(["abc"], "wrong-size.txt", { type: "text/plain" }));
-    const sizeUpload = await SELF.fetch(`${BASE}/api/projects/${projectId}/resources/upload`, { method: "POST", body: sizeForm });
-    const sizeResource = ((await sizeUpload.json()) as JsonResponse).resource;
-    await DB.prepare("UPDATE resources SET size_bytes = size_bytes + 1 WHERE id = ?").bind(sizeResource.id).run();
-    const sizeGet = await SELF.fetch(`${BASE}/api/resources/${sizeResource.id}/file`);
-    expect(sizeGet.status).toBe(500);
-    await call(`/api/resources/${sizeResource.id}`, { method: "DELETE" });
-
-    const badForm = new FormData();
-    badForm.append("file", new File(["<svg></svg>"], "vector.svg", { type: "image/svg+xml" }));
-    const badUpload = await SELF.fetch(`${BASE}/api/projects/${projectId}/resources/upload`, {
-      method: "POST",
-      body: badForm,
-    });
-    expect(badUpload.status).toBe(415);
-
-    // Search
-    const search = await call(`/api/search?q=dashboard&project_id=${projectId}`);
-    expect(search.status).toBe(200);
-    expect(search.body.results.some((r: JsonResponse) => r.type === "prompt")).toBe(true);
-    const tagSearch = await call(`/api/search?q=goal&tag=ui&project_id=${projectId}`);
-    expect(tagSearch.body.results.every((r: JsonResponse) => r.tags.includes("ui"))).toBe(true);
-    const hashTagSearch = await call("/api/search?q=%23ui");
-    expect(hashTagSearch.status).toBe(200);
-    expect(hashTagSearch.body.results.length).toBeGreaterThan(0);
-    expect(hashTagSearch.body.results.every((r: JsonResponse) => r.tags.includes("ui"))).toBe(true);
-
-    // Exports
-    const jsonExport = await call(`/api/projects/${projectId}/export?format=json`);
-    expect(jsonExport.status).toBe(200);
-    expect(jsonExport.body.schema).toBe("devpad.export.v1");
-    expect(jsonExport.body.prompts.length).toBe(4);
-
-    const brief = await call(`/api/projects/${projectId}/export?format=brief`);
-    expect(brief.status).toBe(200);
-    expect(String(brief.body.raw)).toContain("# Test App");
-    expect(String(brief.body.raw)).toContain("Daily goal calculator");
-
-    const zipRes = await SELF.fetch(`${BASE}/api/projects/${projectId}/export?format=zip`);
-    expect(zipRes.status).toBe(200);
-    expect(zipRes.headers.get("content-type")).toBe("application/zip");
-    const zipBytes = await zipRes.arrayBuffer();
-    expect(zipBytes.byteLength).toBeGreaterThan(200);
-
-    // Delete a checklist item with a child and a prompt family
-    const deleteItem = await call(`/api/checklist-items/${itemA.id}`, { method: "DELETE" });
-    expect(deleteItem.status).toBe(200);
-    const deletePrompt = await call(`/api/prompts/${prompt.id}`, { method: "DELETE" });
-    expect(deletePrompt.status).toBe(200);
-
-    // Sample project seeding creates a complete workspace
-    const sample = await post("/api/sample-project", {});
-    expect(sample.status).toBe(201);
-    const sampleId = sample.body.project.id as string;
-    const sampleWs = await call(`/api/projects/${sampleId}`);
-    expect(sampleWs.body.project.name).toBe("Water Intake Tracker App");
-    expect(sampleWs.body.prompts.length).toBe(4);
-    expect(sampleWs.body.cards.length).toBe(8);
-    expect(sampleWs.body.checklists.length).toBe(2);
-    expect(sampleWs.body.resources.length).toBe(3);
-    expect(sampleWs.body.project.progress).toBeGreaterThan(0);
-    const sampleFile = sampleWs.body.resources.find((entry: JsonResponse) => entry.kind === "file");
-    expect(sampleFile).toBeTruthy();
-    const sampleFileRes = await SELF.fetch(`${BASE}/api/resources/${sampleFile.id}/file`);
-    expect(sampleFileRes.status).toBe(200);
-    expect(await sampleFileRes.text()).toContain("Hydration copy notes");
-
-    // Listing projects returns stats
-    const list = await call("/api/projects");
-    expect(list.body.projects.length).toBe(2);
-    const listedSample = list.body.projects.find((p: JsonResponse) => p.id === sampleId);
-    expect(listedSample.counts.cards).toBe(8);
-
-    // Missing things return 404 JSON
-    const missing = await call("/api/projects/does-not-exist");
-    expect(missing.status).toBe(404);
-    expect(missing.body.error.message).toContain("not found");
-    const unknownRoute = await call("/api/nope");
-    expect(unknownRoute.status).toBe(404);
-
-    // Delete project removes everything
-    const deletedProject = await call(`/api/projects/${projectId}`, { method: "DELETE" });
-    expect(deletedProject.status).toBe(200);
-    const gone = await call(`/api/projects/${projectId}`);
-    expect(gone.status).toBe(404);
-    const remaining = await call("/api/projects");
-    expect(remaining.body.projects.length).toBe(1);
-    expect(await countChunks(fileResource.id)).toBe(0);
+    const session = await registerUser("alice");
+    const unknown = await call("/api/nope", { token: session.access_token });
+    expect(unknown.status).toBe(404);
+    expect(unknown.data.error.message).toContain("does not exist");
   });
 
-  it("supports offline sync primitives: stable ids, replay-safe writes, and backup import", async () => {
-    const projectId = "offline-sync-proj-001";
-    const columnIds = [
-      "offline-col-backlog",
-      "offline-col-next",
-      "offline-col-doing",
-      "offline-col-testing",
-      "offline-col-done",
-    ];
-    const mutationHeaders = (mutationId: string) => ({
-      "Content-Type": "application/json",
-      "X-DevPad-Mutation-Id": mutationId,
+  it("registers, signs in, refreshes, and signs out with username and password", async () => {
+    const shortPassword = await call("/api/auth/register", {
+      body: { username: "Alice_01", password: "short" },
     });
-    const projectPayload = { id: projectId, name: "Offline Sync", column_ids: columnIds };
+    expect(shortPassword.status).toBe(400);
+    expect(shortPassword.data.error.message).toContain("at least 8");
 
-    // Device-created ids are kept, including default column ids.
-    const created = await call("/api/projects", {
-      method: "POST",
-      headers: mutationHeaders("offline-mut-project-1"),
-      body: JSON.stringify(projectPayload),
+    const badUsername = await call("/api/auth/register", {
+      body: { username: "a", password: "password123" },
     });
-    expect(created.status).toBe(201);
-    expect(created.body.project.id).toBe(projectId);
-    expect(created.body.project.slug).toBe("offline-sync");
-    const workspace = await call(`/api/projects/${projectId}`);
-    expect(workspace.body.columns.map((column: JsonResponse) => column.id)).toEqual(columnIds);
+    expect(badUsername.status).toBe(400);
+    expect(badUsername.data.error.message).toContain("3 to 24");
 
-    // Replaying the same mutation id returns the stored response without a duplicate.
-    const replayRes = await SELF.fetch(`${BASE}/api/projects`, {
-      method: "POST",
-      headers: mutationHeaders("offline-mut-project-1"),
-      body: JSON.stringify(projectPayload),
+    const registered = await call("/api/auth/register", {
+      body: { username: "  Alice_01 ", password: "correct horse" },
     });
-    expect(replayRes.status).toBe(201);
-    expect(replayRes.headers.get("x-devpad-replay")).toBe("1");
-    const replayBody = (await replayRes.json()) as JsonResponse;
-    expect(replayBody.project.id).toBe(projectId);
-    const listAfterReplay = await call("/api/projects");
-    expect(listAfterReplay.body.projects.filter((p: JsonResponse) => p.id === projectId)).toHaveLength(1);
+    expect(registered.status).toBe(201);
+    expect(registered.data.user.username).toBe("alice_01");
+    expect(registered.data.user.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(registered.data.access_token).toBeTruthy();
+    expect(registered.data.refresh_token).toBeTruthy();
+    expect(registered.data.expires_at).toBeGreaterThan(Math.floor(Date.now() / 1000));
+    expect(fake.profiles.get("alice_01")).toBe(registered.data.user.id);
+    expect(fake.usersByEmail.get("alice_01@users.devpad.local")?.password).toBe("correct horse");
 
-    // Inbox captures keep their device id, and conversion uses the device id of the result.
-    const inbox = await post("/api/inbox", {
-      id: "offline-inbox-0001",
-      project_id: projectId,
-      content: "Draft launch prompt",
-    });
-    expect(inbox.status).toBe(201);
-    expect(inbox.body.item.id).toBe("offline-inbox-0001");
-    const converted = await post("/api/inbox/offline-inbox-0001/convert", {
-      type: "prompt",
-      project_id: projectId,
-      prompt_id: "offline-prompt-0001",
-    });
-    expect(converted.status).toBe(200);
-    expect(converted.body.converted.id).toBe("offline-prompt-0001");
+    const duplicate = await call("/api/auth/register", { body: { username: "ALICE_01", password: "another one" } });
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.data.error.message).toContain("taken");
 
-    const version = await post("/api/prompts/offline-prompt-0001/versions", {
-      id: "offline-prompt-0002",
-      body: "{{topic}} v2",
-    });
-    expect(version.status).toBe(201);
-    expect(version.body.prompt.id).toBe("offline-prompt-0002");
-    expect(version.body.prompt.parent_prompt_id).toBe("offline-prompt-0001");
+    // An auth user that exists without a profile row still collides on the Admin API.
+    fake.addRawUser("taken@users.devpad.local", "taken");
+    const orphanCollision = await call("/api/auth/register", { body: { username: "taken", password: "password123" } });
+    expect(orphanCollision.status).toBe(409);
+    expect(orphanCollision.data.error.message).toContain("taken");
 
-    const idea = await post(`/api/projects/${projectId}/ideas`, {
-      id: "offline-idea-0001",
-      title: "Offline idea",
-      priority: "must",
-      effort: "S",
-    });
-    expect(idea.status).toBe(201);
-    expect(idea.body.idea.id).toBe("offline-idea-0001");
-    const promoted = await post("/api/ideas/offline-idea-0001/promote", { card_id: "offline-card-0001" });
-    expect(promoted.status).toBe(201);
-    expect(promoted.body.card.id).toBe("offline-card-0001");
+    const wrongPassword = await call("/api/auth/login", { body: { username: "alice_01", password: "wrong password" } });
+    expect(wrongPassword.status).toBe(401);
+    expect(wrongPassword.data.error.message).toBe("That username or password is not correct.");
 
-    const milestone = await post(`/api/projects/${projectId}/milestones`, {
-      id: "offline-milestone-0001",
-      title: "Alpha",
-      start_date: "2026-12-01",
-      target_date: "2026-12-31",
-    });
-    expect(milestone.status).toBe(201);
-    expect(milestone.body.milestone.id).toBe("offline-milestone-0001");
+    const unknownUser = await call("/api/auth/login", { body: { username: "nobody_here", password: "password123" } });
+    expect(unknownUser.status).toBe(401);
+    expect(unknownUser.data.error.message).toBe("That username or password is not correct.");
 
-    const checklist = await post(`/api/projects/${projectId}/checklists`, {
-      id: "offline-checklist-0001",
-      title: "Ship list",
-    });
-    expect(checklist.status).toBe(201);
-    expect(checklist.body.checklist.id).toBe("offline-checklist-0001");
-    const item = await post("/api/checklists/offline-checklist-0001/items", {
-      id: "offline-item-0001",
-      label: "Write docs",
-    });
-    expect(item.status).toBe(201);
-    const subItem = await post("/api/checklists/offline-checklist-0001/items", {
-      id: "offline-item-0002",
-      label: "Add screenshots",
-      parent_id: "offline-item-0001",
-    });
-    expect(subItem.status).toBe(201);
-    expect(subItem.body.item.parent_id).toBe("offline-item-0001");
+    const missingField = await call("/api/auth/login", { body: { username: "alice_01" } });
+    expect(missingField.status).toBe(400);
 
-    const link = await post(`/api/projects/${projectId}/resources/link`, {
-      id: "offline-link-0001",
-      title: "Spec",
-      url: "https://example.com/spec",
-    });
-    expect(link.status).toBe(201);
-    expect(link.body.resource.id).toBe("offline-link-0001");
+    const signedIn = await call("/api/auth/login", { body: { username: "ALICE_01", password: "correct horse" } });
+    expect(signedIn.status).toBe(200);
+    expect(signedIn.data.user.username).toBe("alice_01");
+    expect(signedIn.data.access_token).not.toBe(registered.data.access_token);
 
-    const uploadForm = new FormData();
-    uploadForm.append("id", "offline-file-0001");
-    uploadForm.append("file", new File(["# Offline notes"], "offline-notes.md", { type: "text/markdown" }));
-    const uploadRes = await SELF.fetch(`${BASE}/api/projects/${projectId}/resources/upload`, {
-      method: "POST",
-      body: uploadForm,
-    });
-    expect(uploadRes.status).toBe(201);
-    const uploaded = (await uploadRes.json()) as JsonResponse;
-    expect(uploaded.resource.id).toBe("offline-file-0001");
-    const fileCheck = await SELF.fetch(`${BASE}/api/resources/offline-file-0001/file`);
-    expect(await fileCheck.text()).toContain("Offline notes");
+    const workspace = await call("/api/cloud/state", { token: signedIn.data.access_token });
+    expect(workspace.status).toBe(200);
+    expect(workspace.data.revision).toBe(0);
 
-    // Export a backup, then import it as a new project with freshly mapped ids.
-    const backup = (await call(`/api/projects/${projectId}/export?format=json`)).body;
-    expect(backup.schema).toBe("devpad.export.v1");
-    const imported = await call("/api/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(backup),
-    });
-    expect(imported.status).toBe(201);
-    const importedId = imported.body.project.id as string;
-    expect(importedId).not.toBe(projectId);
-    expect(imported.body.project.slug).toBe("offline-sync-2");
-    expect(imported.body.imported.prompts).toBe(2);
-    expect(imported.body.imported.cards).toBe(1);
-    expect(imported.body.imported.checklist_items).toBe(2);
-    expect(imported.body.imported.links).toBe(1);
-    expect(imported.body.skipped_files).toBe(1);
-    const importedWs = await call(`/api/projects/${importedId}`);
-    expect(importedWs.body.prompts.map((entry: JsonResponse) => entry.id)).not.toContain("offline-prompt-0001");
-    expect(importedWs.body.resources.every((entry: JsonResponse) => entry.kind === "link")).toBe(true);
+    const refreshed = await call("/api/auth/refresh", { body: { refresh_token: signedIn.data.refresh_token } });
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.data.access_token).not.toBe(signedIn.data.access_token);
+    expect(refreshed.data.refresh_token).not.toBe(signedIn.data.refresh_token);
+    expect(refreshed.data.user.username).toBe("alice_01");
 
-    // A queued offline import uses the import envelope, which preserves device ids.
-    await call(`/api/projects/${projectId}`, { method: "DELETE" });
-    const envelope = {
-      ...backup,
-      schema: "devpad.import.v1",
-      project: { ...backup.project, name: "Offline Sync Envelope", slug: "offline-sync-envelope" },
+    const reuse = await call("/api/auth/refresh", { body: { refresh_token: signedIn.data.refresh_token } });
+    expect(reuse.status).toBe(401);
+    expect(reuse.data.error.message).toContain("session expired");
+
+    const missingRefresh = await call("/api/auth/refresh", { body: {} });
+    expect(missingRefresh.status).toBe(400);
+
+    const refreshedAccess = refreshed.data.access_token as string;
+    const beforeLogout = await call("/api/cloud/state", { token: refreshedAccess });
+    expect(beforeLogout.status).toBe(200);
+
+    const loggedOut = await call("/api/auth/logout", { method: "POST", token: refreshedAccess });
+    expect(loggedOut.status).toBe(200);
+    expect(loggedOut.data.ok).toBe(true);
+
+    const afterLogout = await call("/api/cloud/state", { token: refreshedAccess });
+    expect(afterLogout.status).toBe(401);
+    const refreshAfterLogout = await call("/api/auth/refresh", { body: { refresh_token: refreshed.data.refresh_token } });
+    expect(refreshAfterLogout.status).toBe(401);
+
+    // The earlier session was not logged out by the login call.
+    const otherSession = await call("/api/cloud/state", { token: registered.data.access_token });
+    expect(otherSession.status).toBe(200);
+  });
+});
+
+describe("Cloud workspace sync", () => {
+  it("keeps one workspace per user, rejects bad payloads, and merges concurrent saves", async () => {
+    const alice = await registerUser("alice");
+    const bob = await registerUser("bob");
+
+    const empty = await call("/api/cloud/state", { token: alice.access_token });
+    expect(empty.status).toBe(200);
+    expect(empty.data).toEqual({
+      state: { projects: [], inbox: [], workspaces: {}, tombstones: { projects: {}, inbox: {} } },
+      revision: 0,
+      updated_at: null,
+    });
+
+    const badShape = await call("/api/cloud/state", {
+      method: "PUT",
+      token: alice.access_token,
+      body: { state: { workspaces: [] }, base_revision: 0 },
+    });
+    expect(badShape.status).toBe(400);
+    expect(badShape.data.error.message).toContain("Invalid input.");
+
+    const badRevision = await call("/api/cloud/state", {
+      method: "PUT",
+      token: alice.access_token,
+      body: { state: cloudState([]), base_revision: -1 },
+    });
+    expect(badRevision.status).toBe(400);
+
+    const p1 = makeWorkspace("proj-one", "Project One", "2026-01-02T00:00:00.000Z");
+    const firstState = cloudState([p1], {
+      inbox: [
+        {
+          id: "inbox-one",
+          project_id: null,
+          content: "Global thought",
+          item_type_hint: "note",
+          created_at: "2026-01-02T01:00:00.000Z",
+        },
+      ],
+    });
+    const first = await call("/api/cloud/state", {
+      method: "PUT",
+      token: alice.access_token,
+      body: { state: firstState, base_revision: 0 },
+    });
+    expect(first.status).toBe(200);
+    expect(first.data.revision).toBe(1);
+    expect(first.data.merged).toBe(false);
+    expect(Object.keys(first.data.state.workspaces)).toEqual(["proj-one"]);
+    expect(first.data.state.inbox).toHaveLength(1);
+    expect(first.data.state.projects[0].name).toBe("Project One");
+
+    const fetched = await call("/api/cloud/state", { token: alice.access_token });
+    expect(fetched.data.revision).toBe(1);
+    expect(fetched.data.state.inbox[0].content).toBe("Global thought");
+
+    // Bob's workspace is separate.
+    const bobView = await call("/api/cloud/state", { token: bob.access_token });
+    expect(bobView.data.revision).toBe(0);
+    expect(bobView.data.state.workspaces).toEqual({});
+
+    const p1v2 = makeWorkspace("proj-one", "Project One v2", "2026-01-04T00:00:00.000Z");
+    const second = await call("/api/cloud/state", {
+      method: "PUT",
+      token: alice.access_token,
+      body: { state: cloudState([p1v2], { inbox: fetched.data.state.inbox, tombstones: first.data.state.tombstones }), base_revision: 1 },
+    });
+    expect(second.status).toBe(200);
+    expect(second.data.revision).toBe(2);
+    expect(second.data.merged).toBe(false);
+
+    // A second device saves from the old base revision: the newer P1 edit wins and P2 is added.
+    const p1old = makeWorkspace("proj-one", "Project One old", "2026-01-02T00:00:00.000Z");
+    const p2 = makeWorkspace("proj-two", "Project Two", "2026-01-03T00:00:00.000Z");
+    const stale = await call("/api/cloud/state", {
+      method: "PUT",
+      token: alice.access_token,
+      body: {
+        state: cloudState([p1old, p2], { tombstones: { projects: {}, inbox: {} } }),
+        base_revision: 1,
+      },
+    });
+    expect(stale.status).toBe(200);
+    expect(stale.data.revision).toBe(3);
+    expect(stale.data.merged).toBe(true);
+    expect(stale.data.state.workspaces["proj-one"].project.name).toBe("Project One v2");
+    expect(stale.data.state.workspaces["proj-two"].project.name).toBe("Project Two");
+    expect(stale.data.state.projects).toHaveLength(2);
+    expect(stale.data.state.inbox).toHaveLength(1);
+
+    // Deleting a project leaves a tombstone so an older device cannot resurrect it.
+    const deleted = await call("/api/cloud/state", {
+      method: "PUT",
+      token: alice.access_token,
+      body: {
+        state: cloudState([p2], {
+          tombstones: { projects: { "proj-one": "2026-01-06T00:00:00.000Z" }, inbox: {} },
+        }),
+        base_revision: 3,
+      },
+    });
+    expect(deleted.status).toBe(200);
+    expect(deleted.data.revision).toBe(4);
+    expect(deleted.data.state.workspaces["proj-one"]).toBeUndefined();
+    expect(deleted.data.state.projects.map((entry: Json) => entry.id)).toEqual(["proj-two"]);
+    expect(deleted.data.state.tombstones.projects["proj-one"]).toBe("2026-01-06T00:00:00.000Z");
+
+    // A late save from the old base with the deleted project still gets a tombstone applied.
+    const staleResurrect = await call("/api/cloud/state", {
+      method: "PUT",
+      token: alice.access_token,
+      body: { state: cloudState([p1old, p2]), base_revision: 2 },
+    });
+    expect(staleResurrect.status).toBe(200);
+    expect(staleResurrect.data.merged).toBe(true);
+    expect(staleResurrect.data.state.workspaces["proj-one"]).toBeUndefined();
+
+    const oversized = await call("/api/cloud/state", {
+      method: "PUT",
+      token: alice.access_token,
+      body: {
+        state: cloudState([makeWorkspace("proj-big", "x".repeat(8 * 1024 * 1024 + 200), "2026-01-02T00:00:00.000Z")]),
+        base_revision: 5,
+      },
+    });
+    expect(oversized.status).toBe(413);
+    expect(oversized.data.error.message).toContain("8 MB");
+  });
+});
+
+describe("Cloud file storage", () => {
+  const FILE_ID = "file-abc-123";
+
+  it("uploads, downloads, isolates, and cleans up files through private storage", async () => {
+    const alice = await registerUser("alice");
+    const bob = await registerUser("bob");
+    const resource: Resource = {
+      id: FILE_ID,
+      project_id: "proj-files",
+      kind: "file",
+      title: "notes.md",
+      url_or_path: `proj-files/${FILE_ID}`,
+      mime_type: "text/markdown",
+      size_bytes: 18,
+      created_at: "2026-01-02T00:00:00.000Z",
     };
-    const envelopeBody = JSON.stringify(envelope);
-    const envelopeRes = await call("/api/import", {
-      method: "POST",
-      headers: mutationHeaders("offline-mut-import-envelope-1"),
-      body: envelopeBody,
+    const linkResource: Resource = {
+      id: "link-abc-123",
+      project_id: "proj-files",
+      kind: "link",
+      title: "Docs",
+      url_or_path: "https://example.com/docs",
+      mime_type: "",
+      size_bytes: 0,
+      created_at: "2026-01-02T00:00:00.000Z",
+    };
+    const filesWorkspace = makeWorkspace("proj-files", "Files Project", "2026-01-02T00:00:00.000Z", [resource, linkResource]);
+    const saved = await call("/api/cloud/state", {
+      method: "PUT",
+      token: alice.access_token,
+      body: { state: cloudState([filesWorkspace]), base_revision: 0 },
     });
-    expect(envelopeRes.status).toBe(201);
-    expect(envelopeRes.body.project.id).toBe(projectId);
-    expect(envelopeRes.body.project.slug).toBe("offline-sync-envelope");
-    const envelopeReplay = await SELF.fetch(`${BASE}/api/import`, {
-      method: "POST",
-      headers: mutationHeaders("offline-mut-import-envelope-1"),
-      body: envelopeBody,
-    });
-    expect(envelopeReplay.headers.get("x-devpad-replay")).toBe("1");
-    const envelopeWs = await call(`/api/projects/${projectId}`);
-    expect(envelopeWs.body.prompts.map((entry: JsonResponse) => entry.id).sort()).toEqual([
-      "offline-prompt-0001",
-      "offline-prompt-0002",
-    ]);
-    expect(envelopeWs.body.cards.map((entry: JsonResponse) => entry.id)).toEqual(["offline-card-0001"]);
-    expect(envelopeWs.body.checklists[0].items).toHaveLength(1);
-    expect(envelopeWs.body.checklists[0].items[0].id).toBe("offline-item-0001");
-    expect(envelopeWs.body.checklists[0].items[0].children.map((entry: JsonResponse) => entry.id)).toEqual([
-      "offline-item-0002",
-    ]);
-    expect(envelopeWs.body.resources.map((entry: JsonResponse) => entry.id)).toEqual(["offline-link-0001"]);
+    expect(saved.status).toBe(200);
 
-    // Invalid backups are rejected with a clear message.
-    const badImport = await call("/api/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ hello: "world" }),
-    });
-    expect(badImport.status).toBe(400);
-    expect(String(badImport.body.error.message)).toContain("DevPad backup");
+    const form = new FormData();
+    form.append("file", new File(["# Notes\nHello world"], "notes.md", { type: "text/markdown" }));
+    const uploaded = await call(`/api/files/${FILE_ID}`, { method: "POST", token: alice.access_token, form });
+    expect(uploaded.status).toBe(201);
+    expect(uploaded.data.ok).toBe(true);
+    const aliceId = alice.user.id as string;
+    const objectKey = `${aliceId}/${FILE_ID}`;
+    expect(fake.objects.has(objectKey)).toBe(true);
+    expect(new TextDecoder().decode(fake.objects.get(objectKey)!.bytes)).toContain("# Notes");
 
-    // Clean up the projects created by this test.
-    await call(`/api/projects/${importedId}`, { method: "DELETE" });
-    await call(`/api/projects/${projectId}`, { method: "DELETE" });
+    const badIdForm = new FormData();
+    badIdForm.append("file", new File(["x"], "x.txt", { type: "text/plain" }));
+    const badId = await call("/api/files/ab", { method: "POST", token: alice.access_token, form: badIdForm });
+    expect(badId.status).toBe(400);
+
+    const emptyForm = new FormData();
+    const noFile = await call(`/api/files/${FILE_ID}`, { method: "POST", token: alice.access_token, form: emptyForm });
+    expect(noFile.status).toBe(400);
+    expect(noFile.data.error.message).toContain("Choose a file");
+
+    const zeroForm = new FormData();
+    zeroForm.append("file", new File([], "empty.txt", { type: "text/plain" }));
+    const zero = await call(`/api/files/${FILE_ID}`, { method: "POST", token: alice.access_token, form: zeroForm });
+    expect(zero.status).toBe(400);
+    expect(zero.data.error.message).toContain("empty");
+
+    const bigForm = new FormData();
+    bigForm.append("file", new File([new Uint8Array(10 * 1024 * 1024 + 1)], "big.txt", { type: "text/plain" }));
+    const tooBig = await call(`/api/files/${FILE_ID}`, { method: "POST", token: alice.access_token, form: bigForm });
+    expect(tooBig.status).toBe(413);
+    expect(tooBig.data.error.message).toContain("10 MB");
+
+    const rawDownload = await call(`/api/resources/${FILE_ID}/file`, { token: alice.access_token });
+    expect(rawDownload.status).toBe(200);
+    expect(rawDownload.response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+    expect(rawDownload.response.headers.get("content-disposition")).toContain("inline");
+    expect(rawDownload.data.raw).toContain("Hello world");
+
+    const attachment = await call(`/api/resources/${FILE_ID}/file?download=1`, { token: alice.access_token });
+    expect(attachment.status).toBe(200);
+    expect(attachment.response.headers.get("content-disposition")).toContain("attachment");
+
+    // Bob has no such resource, so the route hides it.
+    const bobDownload = await call(`/api/resources/${FILE_ID}/file`, { token: bob.access_token });
+    expect(bobDownload.status).toBe(404);
+
+    const unknown = await call("/api/resources/file-zzz-999/file", { token: alice.access_token });
+    expect(unknown.status).toBe(404);
+    expect(unknown.data.error.message).toContain("File not found");
+
+    // Removing the file resource from the workspace deletes its stored object.
+    const withoutFile = makeWorkspace("proj-files", "Files Project", "2026-01-03T00:00:00.000Z", [linkResource]);
+    const updated = await call("/api/cloud/state", {
+      method: "PUT",
+      token: alice.access_token,
+      body: { state: cloudState([withoutFile]), base_revision: 1 },
+    });
+    expect(updated.status).toBe(200);
+    expect(fake.calls.some((entry) => entry === "DELETE /storage/v1/object/devpad-files")).toBe(true);
+    expect(fake.objects.has(objectKey)).toBe(false);
+
+    const afterDelete = await call(`/api/resources/${FILE_ID}/file`, { token: alice.access_token });
+    expect(afterDelete.status).toBe(404);
+
+    // Bob's workspace and folder stayed untouched by Alice's cleanup.
+    expect(fake.objects.has(`${bob.user.id as string}/${FILE_ID}`)).toBe(false);
   });
 });

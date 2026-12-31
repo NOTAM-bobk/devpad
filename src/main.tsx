@@ -10,8 +10,8 @@ import { BrowserRouter } from "react-router-dom";
 import { Toaster } from "sonner";
 import App from "./App";
 import { TooltipProvider } from "./components/ui/tooltip";
+import { AuthProvider } from "./hooks/use-auth";
 import { ThemeProvider, useTheme } from "./hooks/use-theme";
-import { initOffline } from "./lib/offline/sync";
 import { initPWA } from "./lib/pwa";
 
 const queryClient = new QueryClient({
@@ -23,11 +23,9 @@ const queryClient = new QueryClient({
   },
 });
 
-// Use the Worker when it is reachable, and the on-device store otherwise.
 initPWA();
-void initOffline();
 
-// After a sync completes, refresh mounted views from the local store / server.
+// After a cloud sync completes, refresh mounted views from the local store.
 window.addEventListener("devpad:synced", () => {
   void queryClient.invalidateQueries();
 });
@@ -66,7 +64,9 @@ createRoot(document.getElementById("root")!).render(
       <ThemeProvider>
         <TooltipProvider delayDuration={350}>
           <BrowserRouter>
-            <App />
+            <AuthProvider>
+              <App />
+            </AuthProvider>
           </BrowserRouter>
           <ThemedToaster />
         </TooltipProvider>

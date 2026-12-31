@@ -291,13 +291,13 @@ export function ProjectPage() {
         />
         <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-3">
           <span>
-            <span className="font-medium text-text-2">
+            <span className="font-medium tabular-nums text-text-2">
               {counts.cards_done}/{counts.cards}
             </span>{" "}
             cards done
           </span>
           <span>
-            <span className="font-medium text-text-2">
+            <span className="font-medium tabular-nums text-text-2">
               {counts.checklist_done}/{counts.checklist_items}
             </span>{" "}
             tasks checked
@@ -326,8 +326,8 @@ export function ProjectPage() {
               {tab.label}
               <span
                 className={cn(
-                  "rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-4",
-                  active ? "bg-accent-soft text-accent-strong" : "bg-surface-2 text-text-3",
+                  "font-mono text-[11px] leading-none tabular-nums",
+                  active ? "text-accent-strong" : "text-text-3",
                 )}
               >
                 {count}

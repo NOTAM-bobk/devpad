@@ -3,6 +3,8 @@
 // directly. Resource contents never change after upload (only rename/delete),
 // so a cached response stays valid until it is removed.
 
+import { AuthRequestError, authedFetch } from "../auth/session";
+
 const FILE_CACHE = "devpad-files-v1";
 
 export function resourcePath(id: string): string {
@@ -46,7 +48,17 @@ export async function getCachedResourceBlob(id: string): Promise<Blob | null> {
 export async function getResourceBlob(id: string): Promise<Blob> {
   const cached = await getCachedResourceBlob(id);
   if (cached) return cached;
-  const response = await fetch(absolute(resourcePath(id)));
+  let response: Response;
+  try {
+    response = await authedFetch(resourcePath(id));
+  } catch (caught) {
+    if (caught instanceof AuthRequestError) {
+      const error = new Error(caught.message) as Error & { status?: number };
+      error.status = caught.status;
+      throw error;
+    }
+    throw caught;
+  }
   if (!response.ok) {
     let message = `Could not load the file (${response.status}).`;
     try {
@@ -103,7 +115,7 @@ export async function prefetchResourceFiles(ids: string[], limit = 40): Promise<
       if (await hasCachedResource(id)) continue;
       remaining -= 1;
       try {
-        const response = await fetch(absolute(resourcePath(id)));
+        const response = await authedFetch(resourcePath(id));
         if (!response.ok) continue;
         const blob = await response.blob();
         const type = response.headers.get("content-type") ?? blob.type ?? "application/octet-stream";

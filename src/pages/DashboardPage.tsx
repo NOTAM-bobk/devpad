@@ -215,7 +215,7 @@ export function DashboardPage() {
             <Upload aria-hidden="true" />
             {importing ? "Importing…" : "Import backup"}
           </Button>
-          <Button variant="primary" size="lg" onClick={openCreate} className="shadow-sm">
+          <Button variant="primary" size="lg" onClick={openCreate}>
             <Plus aria-hidden="true" />
             New project
           </Button>
@@ -233,7 +233,7 @@ export function DashboardPage() {
             { label: "Prompts saved", value: String(stats.prompts) },
           ].map((item) => (
             <div key={item.label} className="px-4 py-3.5 sm:px-5">
-              <p className="font-display text-xl font-semibold tracking-[-0.02em] text-text sm:text-2xl">{item.value}</p>
+              <p className="font-display text-xl font-semibold tracking-[-0.02em] text-text tabular-nums sm:text-2xl">{item.value}</p>
               <p className="mt-0.5 text-[11px] font-medium text-text-3 sm:text-xs">{item.label}</p>
             </div>
           ))}
@@ -242,7 +242,7 @@ export function DashboardPage() {
 
       {hasProjects ? (
         <div className="mt-5 flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter projects by status">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter projects by status">
             {FILTERS.map((item) => {
               const count = allProjects.filter((project) => matchesFilter(project, item.key)).length;
               const active = filter === item.key;
@@ -253,14 +253,14 @@ export function DashboardPage() {
                   aria-pressed={active}
                   onClick={() => setFilter(item.key)}
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                    "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                     active
-                      ? "border-transparent bg-text text-bg"
-                      : "border-border bg-surface/70 text-text-2 hover:border-border-strong hover:text-text",
+                      ? "border-border-strong bg-surface-2 text-text"
+                      : "border-transparent text-text-2 hover:bg-surface-2/70 hover:text-text",
                   )}
                 >
                   {item.label}
-                  <span className={cn("font-mono text-[11px]", active ? "opacity-70" : "text-text-3")}>{count}</span>
+                  <span className="font-mono text-[11px] tabular-nums text-text-3">{count}</span>
                 </button>
               );
             })}
@@ -380,7 +380,7 @@ export function DashboardPage() {
           {visible.map((project) => (
             <article
               key={project.id}
-              className="group relative flex flex-col rounded-2xl border border-border bg-surface p-5 pl-6 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[0_14px_34px_-18px_rgba(0,0,0,0.3)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
+              className="group relative flex flex-col rounded-2xl border border-border bg-surface p-5 pl-6 transition-colors duration-150 hover:border-border-strong has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
             >
               <span
                 aria-hidden="true"
@@ -475,7 +475,7 @@ export function DashboardPage() {
               <div className="mt-5 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-text-2">{project.progress}% complete</span>
-                  <span className="text-text-3">
+                  <span className="tabular-nums text-text-3">
                     {project.counts.cards_done + project.counts.checklist_done}/
                     {project.counts.cards + project.counts.checklist_items} tasks
                   </span>
