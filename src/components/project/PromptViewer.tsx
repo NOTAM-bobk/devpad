@@ -198,7 +198,7 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
                 {isLatest ? " · latest" : ""}
               </Badge>
               {viewing.target_tool ? <Badge variant="outline">{viewing.target_tool}</Badge> : null}
-              <span className="text-xs text-text-3">Updated {formatRelative(viewing.updated_at)}</span>
+              <span className="text-xs text-muted-foreground">Updated {formatRelative(viewing.updated_at)}</span>
             </div>
             {isLatest ? (
               <input
@@ -207,7 +207,7 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
                 aria-label="Prompt title"
                 maxLength={140}
                 placeholder="Prompt title"
-                className="mt-1 w-full rounded-md bg-transparent font-display text-xl font-semibold tracking-[-0.02em] text-text outline-none placeholder:text-text-3 focus-visible:ring-2 focus-visible:ring-accent/40"
+                className="mt-1 w-full rounded-md bg-transparent font-display text-xl font-semibold tracking-[-0.02em] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/40"
               />
             ) : (
               <DialogTitle className="mt-1 text-xl">{viewing.title}</DialogTitle>
@@ -219,7 +219,7 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
 
           {family.versions.length > 1 ? (
             <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Prompt versions">
-              <span className="mr-1 text-xs text-text-3">Versions</span>
+              <span className="mr-1 text-xs text-muted-foreground">Versions</span>
               {family.versions.map((version) => {
                 const active = version.id === viewing.id;
                 return (
@@ -229,10 +229,10 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
                     aria-pressed={active}
                     onClick={() => selectVersion(version)}
                     className={cn(
-                      "inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                      "inline-flex h-7 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                       active
-                        ? "border-accent/70 bg-accent-soft text-accent-strong"
-                        : "border-border bg-surface text-text-2 hover:border-border-strong hover:text-text",
+                        ? "border-primary/70 bg-brand-soft text-brand-strong"
+                        : "border-border bg-card text-foreground/75 hover:border-input hover:text-foreground",
                     )}
                   >
                     v{version.version}
@@ -273,7 +273,7 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
           ) : null}
 
           {!isLatest ? (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-2/60 px-3.5 py-2.5 text-xs text-text-2">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/60 px-3.5 py-2.5 text-xs text-foreground/75">
               <span>You are viewing an older version. Restore it to make it the latest.</span>
               <Button variant="subtle" size="sm" onClick={() => void restoreVersion()} disabled={pending}>
                 <RotateCcw aria-hidden="true" />
@@ -294,12 +294,12 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
                   { value: "preview", label: "Preview", icon: Eye },
                 ]}
               />
-              {!isLatest ? <span className="text-[11px] text-text-3">Read only</span> : null}
+              {!isLatest ? <span className="text-[11px] text-muted-foreground">Read only</span> : null}
             </div>
 
             {mode === "preview" ? (
-              <div className="max-h-[42dvh] overflow-y-auto rounded-xl border border-border bg-surface p-4">
-                {displayBody.trim() ? <Markdown>{displayBody}</Markdown> : <p className="text-sm text-text-3">Nothing to preview yet.</p>}
+              <div className="max-h-[42dvh] overflow-y-auto rounded-xl border border-border bg-card p-4">
+                {displayBody.trim() ? <Markdown>{displayBody}</Markdown> : <p className="text-sm text-muted-foreground">Nothing to preview yet.</p>}
               </div>
             ) : isLatest ? (
               <textarea
@@ -309,24 +309,24 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
                 spellCheck={false}
                 aria-label="Prompt body"
                 placeholder="Write your prompt. Use {{variables}} for values you fill in at copy time."
-                className="min-h-[280px] w-full resize-y rounded-xl border border-border bg-surface-2/50 p-4 font-mono text-[13px] leading-relaxed text-text outline-none transition-[border-color,box-shadow] placeholder:text-text-3 focus:border-accent focus:ring-2 focus:ring-accent/25"
+                className="min-h-[280px] w-full resize-y rounded-xl border border-border bg-muted/50 p-4 font-mono text-[13px] leading-relaxed text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/25"
               />
             ) : (
-              <pre className="max-h-[42dvh] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-surface-2/50 p-4 font-mono text-[13px] leading-relaxed text-text">
+              <pre className="max-h-[42dvh] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-muted/50 p-4 font-mono text-[13px] leading-relaxed text-foreground">
                 {viewing.body || "This prompt is empty."}
               </pre>
             )}
           </div>
 
           {variables.length > 0 ? (
-            <div className="mt-4 rounded-xl border border-border bg-surface-2/40 p-3.5">
+            <div className="mt-4 rounded-xl border border-border bg-muted/40 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-medium text-text-2">Variables</span>
+                  <span className="text-xs font-medium text-foreground/75">Variables</span>
                   {variables.map((name) => (
                     <code
                       key={name}
-                      className="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-accent-strong"
+                      className="rounded-md bg-brand-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-brand-strong"
                     >
                       {`{{${name}}}`}
                     </code>
@@ -342,7 +342,7 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
                   <div className="grid gap-2.5 sm:grid-cols-2">
                     {variables.map((name) => (
                       <label key={name} className="flex flex-col gap-1">
-                        <span className="font-mono text-[11px] text-text-3">{name}</span>
+                        <span className="font-mono text-[11px] text-muted-foreground">{name}</span>
                         <Input
                           value={values[name] ?? ""}
                           onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))}
@@ -372,7 +372,7 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-danger hover:bg-danger-soft hover:text-danger"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => setConfirmDelete(true)}
                 >
                   <Trash2 aria-hidden="true" />

@@ -28,7 +28,7 @@ import { useCapture } from "../lib/mutations";
 import { useProjects } from "../lib/queries";
 import { getRecentProjectIds } from "../lib/recent";
 import { cn, MOD_KEY } from "../lib/utils";
-import { Kbd } from "./ui/badge";
+import { Kbd } from "./ui/kbd";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 
 interface QuickCaptureContextValue {
@@ -303,14 +303,14 @@ function QuickCaptureDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent placement="top" size="md" showClose={false} className="p-0">
+      <DialogContent placement="top" size="md" showClose={false} className="gap-0 p-0 sm:p-0">
         <DialogTitle className="sr-only">Quick capture</DialogTitle>
         <DialogDescription className="sr-only">
           Capture a thought into an inbox, or jump to a project. Press {MOD_KEY} K from any page.
         </DialogDescription>
 
         <div className="flex items-center gap-3 border-b border-border px-4 py-3.5">
-          <PenLine className="size-[18px] shrink-0 text-accent-strong" aria-hidden="true" />
+          <PenLine className="size-[18px] shrink-0 text-brand-strong" aria-hidden="true" />
           <input
             ref={inputRef}
             autoFocus
@@ -319,13 +319,13 @@ function QuickCaptureDialog({
             onKeyDown={onInputKeyDown}
             placeholder="Capture a thought, or jump to a project…"
             aria-label="Quick capture text"
-            className="h-7 min-w-0 flex-1 bg-transparent text-[15px] text-text outline-none placeholder:text-text-3"
+            className="h-7 min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
           />
           <Kbd>Esc</Kbd>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-4 py-2.5">
-          <span className="mr-1 text-xs text-text-3">Save to</span>
+          <span className="mr-1 text-xs text-muted-foreground">Save to</span>
           {destinationChips.map((chip) => {
             const active = destination === chip.id;
             return (
@@ -335,10 +335,10 @@ function QuickCaptureDialog({
                 aria-pressed={active}
                 onClick={() => setDestination(chip.id)}
                 className={cn(
-                  "inline-flex h-7 max-w-[180px] items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  "inline-flex h-7 max-w-[180px] items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                   active
-                    ? "border-accent/70 bg-accent-soft text-accent-strong"
-                    : "border-border text-text-2 hover:border-border-strong hover:text-text",
+                    ? "border-primary/70 bg-brand-soft text-brand-strong"
+                    : "border-border text-foreground/75 hover:border-input hover:text-foreground",
                 )}
               >
                 {chip.color ? (
@@ -358,7 +358,7 @@ function QuickCaptureDialog({
 
         <div className="max-h-[44dvh] overflow-y-auto p-2" role="listbox" aria-label="Quick capture actions">
           {text.trim().length === 0 ? (
-            <p className="px-3 pb-1 pt-2 text-[11px] font-medium text-text-3">
+            <p className="px-3 pb-1 pt-2 text-[11px] font-medium text-muted-foreground">
               {rows.some((row) => row.key.startsWith("jump-")) ? "Jump to a project, or run a command" : "Commands"}
             </p>
           ) : null}
@@ -376,37 +376,37 @@ function QuickCaptureDialog({
                 }}
                 onClick={row.run}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                  active ? "bg-surface-2" : "bg-transparent",
+                  "flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                  active ? "bg-muted" : "bg-transparent",
                 )}
               >
                 <span
                   className={cn(
-                    "inline-flex size-8 shrink-0 items-center justify-center rounded-lg border",
+                    "inline-flex size-8 shrink-0 items-center justify-center rounded-md border",
                     active
-                      ? "border-accent/50 bg-accent-soft text-accent-strong"
-                      : "border-border bg-surface text-text-3",
+                      ? "border-primary/50 bg-brand-soft text-brand-strong"
+                      : "border-border bg-card text-muted-foreground",
                   )}
                 >
                   <Icon className="size-4" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-text">{row.title}</span>
-                  {row.subtitle ? <span className="block truncate text-xs text-text-3">{row.subtitle}</span> : null}
+                  <span className="block truncate text-sm font-medium text-foreground">{row.title}</span>
+                  {row.subtitle ? <span className="block truncate text-xs text-muted-foreground">{row.subtitle}</span> : null}
                 </span>
                 {row.hint ? (
-                  <span className="hidden shrink-0 items-center gap-1 text-text-3 sm:inline-flex">
+                  <span className="hidden shrink-0 items-center gap-1 text-muted-foreground sm:inline-flex">
                     <CornerDownLeft className="size-3" aria-hidden="true" />
                   </span>
                 ) : (
-                  <ArrowRight className="size-3.5 shrink-0 text-text-3 opacity-0" aria-hidden="true" />
+                  <ArrowRight className="size-3.5 shrink-0 text-muted-foreground opacity-0" aria-hidden="true" />
                 )}
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-[11px] text-text-3">
+        <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2.5 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-2">
             <span className="hidden sm:inline">↑↓ to move</span>
             <span className="hidden sm:inline">·</span>

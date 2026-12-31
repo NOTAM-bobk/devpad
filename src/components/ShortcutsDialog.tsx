@@ -1,5 +1,5 @@
 import { MOD_KEY } from "../lib/utils";
-import { Kbd } from "./ui/badge";
+import { Kbd } from "./ui/kbd";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 
 const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
@@ -19,10 +19,10 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
           <DialogTitle>Keyboard shortcuts</DialogTitle>
           <DialogDescription>Move through DevPad without reaching for the mouse.</DialogDescription>
         </DialogHeader>
-        <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-surface-2/40">
+        <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-muted/40">
           {SHORTCUTS.map((shortcut) => (
             <li key={shortcut.label} className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-sm">
-              <span className="text-text-2">{shortcut.label}</span>
+              <span className="text-foreground/75">{shortcut.label}</span>
               <span className="flex shrink-0 items-center gap-1">
                 {shortcut.keys.map((key) => (
                   <Kbd key={key}>{key}</Kbd>

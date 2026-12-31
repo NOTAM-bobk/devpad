@@ -7,6 +7,7 @@ import { InboxComposer } from "../../components/InboxComposer";
 import { InboxEditDialog } from "../../components/InboxEditDialog";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
 import { EmptyState } from "../../components/ui/empty-state";
 import { SimpleTooltip } from "../../components/ui/tooltip";
 import { useConvertInboxItem, useDeleteInboxItem } from "../../lib/mutations";
@@ -67,23 +68,21 @@ export function InboxTab() {
       ) : (
         <section className="mt-6" aria-label="Unsorted captures">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[13px] font-medium text-text-2">Unsorted</h2>
-            <span className="font-mono text-xs text-text-3">{items.length}</span>
+            <h2 className="text-[13px] font-medium text-foreground/75">Unsorted</h2>
+            <span className="font-mono text-xs text-muted-foreground">{items.length}</span>
           </div>
           <ul className="space-y-3">
             {items.map((item) => (
-              <li
-                key={item.id}
-                className="rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-border-strong"
-              >
-                <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-text">{item.content}</p>
+              <li key={item.id}>
+                <Card className="gap-0 px-4 py-4 shadow-none transition-colors hover:border-input">
+                <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground">{item.content}</p>
                 <div className="mt-3 flex flex-col gap-2.5 border-t border-border/70 pt-3 xl:flex-row xl:items-center xl:justify-between">
                   <div className="flex items-center gap-2">
                     <Badge variant="outline">{HINT_LABELS[item.item_type_hint]}</Badge>
-                    <span className="text-xs text-text-3">{formatRelative(item.created_at)}</span>
+                    <span className="text-xs text-muted-foreground">{formatRelative(item.created_at)}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="mr-0.5 hidden text-[11px] text-text-3 sm:inline">Convert to</span>
+                    <span className="mr-0.5 hidden text-[11px] text-muted-foreground sm:inline">Convert to</span>
                     {CONVERT_ACTIONS.map((action) => (
                       <SimpleTooltip key={action.type} label={`Convert to ${action.label.toLowerCase()}`} side="top">
                         <Button
@@ -108,7 +107,7 @@ export function InboxTab() {
                         variant="ghost"
                         size="iconSm"
                         aria-label="Delete note"
-                        className="hover:text-danger"
+                        className="hover:text-destructive"
                         onClick={() => deleteItem.mutate(item.id)}
                       >
                         <Trash2 aria-hidden="true" />
@@ -116,6 +115,7 @@ export function InboxTab() {
                     </SimpleTooltip>
                   </div>
                 </div>
+                </Card>
               </li>
             ))}
           </ul>

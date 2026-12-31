@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
-import { Field, Input } from "../ui/input";
+import { Field } from "../ui/field";
+import { Input } from "../ui/input";
 
 interface NameDialogProps {
   open: boolean;
@@ -79,7 +80,7 @@ export function NameDialog({
               maxLength={maxLength}
             />
             {error ? (
-              <p className="text-xs text-danger" role="alert">
+              <p className="text-xs text-destructive" role="alert">
                 {error}
               </p>
             ) : null}

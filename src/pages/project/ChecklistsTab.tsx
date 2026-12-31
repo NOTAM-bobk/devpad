@@ -53,7 +53,7 @@ function treeStats(nodes: ChecklistItemNode[]): TreeStats {
   );
 }
 
-const iconButton = "size-6 text-text-3 hover:bg-surface-2 hover:text-text";
+const iconButton = "size-6 text-muted-foreground hover:bg-muted hover:text-foreground";
 
 export function ChecklistsTab() {
   const ws = useProjectWorkspace();
@@ -79,12 +79,12 @@ export function ChecklistsTab() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-text-2">
+        <p className="text-[13px] text-foreground/75">
           {ws.checklists.length === 0 ? (
             "No checklists yet"
           ) : (
             <>
-              <span className="font-medium text-text">
+              <span className="font-medium text-foreground">
                 {totals.done} of {totals.total}
               </span>{" "}
               tasks done across {ws.checklists.length} {ws.checklists.length === 1 ? "checklist" : "checklists"}
@@ -102,7 +102,7 @@ export function ChecklistsTab() {
           <EmptyState
             icon={ListChecks}
             title="Break the work into small steps"
-            description="Use checklists for launch steps, QA passes, or setup tasks. Nest items one level deep, reorder them, and watch progress update as you tick things off."
+            description="Use checklists for launch steps, QA passes, or setup tasks. Nest items one level deep, reorder them, and watch the count update as you tick things off."
             action={
               <Button variant="primary" onClick={() => setCreateOpen(true)}>
                 <Plus aria-hidden="true" />
@@ -120,15 +120,15 @@ export function ChecklistsTab() {
               <section
                 key={checklist.id}
                 aria-label={checklist.title}
-                className="rounded-2xl border border-border bg-surface"
+                className="rounded-xl border border-border bg-card"
               >
                 <div className="flex items-start justify-between gap-2 px-4 pb-3 pt-4">
                   <div className="min-w-0">
-                    <h3 className="break-words font-display text-[17px] font-semibold leading-snug tracking-[-0.015em] text-text">
+                    <h3 className="break-words font-display text-[17px] font-semibold leading-snug tracking-[-0.015em] text-foreground">
                       {checklist.title}
                     </h3>
-                    <p className="mt-0.5 text-xs text-text-3">
-                      {stats.total === 0 ? "No tasks yet" : `${stats.done} of ${stats.total} done · ${percent}%`}
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {stats.total === 0 ? "No tasks yet" : `${stats.done} of ${stats.total} done`}
                     </p>
                   </div>
                   <DropdownMenu>
@@ -157,7 +157,7 @@ export function ChecklistsTab() {
 
                 <div className="p-3">
                   {checklist.items.length === 0 ? (
-                    <p className="px-1.5 py-2 text-[13px] text-text-3">
+                    <p className="px-1.5 py-2 text-[13px] text-muted-foreground">
                       No tasks yet. Add the first one below.
                     </p>
                   ) : (
@@ -307,14 +307,14 @@ function ItemRow({
 
   return (
     <li>
-      <div className="group flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-surface-2/60">
+      <div className="group flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-muted/60">
         {canHaveChildren && hasChildren ? (
           <button
             type="button"
             onClick={() => setCollapsed((current) => !current)}
             aria-expanded={!collapsed}
             aria-label={collapsed ? `Show sub-tasks for ${item.label}` : `Hide sub-tasks for ${item.label}`}
-            className="mt-0.5 inline-flex size-[18px] shrink-0 items-center justify-center rounded text-text-3 transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="mt-0.5 inline-flex size-[18px] shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {collapsed ? (
               <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -331,10 +331,10 @@ function ItemRow({
           aria-label={`${item.is_done ? "Mark as not done" : "Mark as done"}: ${item.label}`}
           onClick={() => updateItem.mutate({ id: item.id, is_done: !item.is_done })}
           className={cn(
-            "mt-px inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+            "mt-px inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             item.is_done
-              ? "border-accent bg-accent text-on-accent"
-              : "border-border-strong bg-surface hover:border-accent",
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-input bg-card hover:border-ring",
           )}
         >
           {item.is_done ? <Check className="size-3" strokeWidth={3} aria-hidden="true" /> : null}
@@ -350,7 +350,7 @@ function ItemRow({
               onKeyDown={onEditorKeyDown}
               aria-label="Task label"
               maxLength={200}
-              className="w-full rounded-md border border-accent bg-surface px-1.5 py-0.5 text-sm text-text outline-none ring-2 ring-accent/25"
+              className="w-full rounded-md border border-primary bg-card px-1.5 py-0.5 text-sm text-foreground outline-none ring-2 ring-ring/25"
             />
           ) : (
             <button
@@ -358,15 +358,15 @@ function ItemRow({
               onClick={startEdit}
               title="Click to edit"
               className={cn(
-                "block w-full break-words rounded-sm text-left text-sm leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                item.is_done ? "text-text-3 line-through decoration-text-3/60" : "text-text",
+                "block w-full break-words rounded-sm text-left text-sm leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                item.is_done ? "text-muted-foreground line-through decoration-muted-foreground/60" : "text-foreground",
               )}
             >
               {item.label}
             </button>
           )}
           {hasChildren && childStats ? (
-            <p className="mt-0.5 text-[11px] text-text-3">
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
               {childStats.done}/{childStats.total} sub-{childStats.total === 1 ? "task" : "tasks"} done
             </p>
           ) : null}
@@ -418,7 +418,7 @@ function ItemRow({
               variant="ghost"
               size="iconSm"
               aria-label={`Delete ${item.label}`}
-              className={cn(iconButton, "hover:bg-danger-soft hover:text-danger")}
+              className={cn(iconButton, "hover:bg-destructive/10 hover:text-destructive")}
               onClick={() => onRequestDelete(item)}
             >
               <Trash2 aria-hidden="true" />
@@ -472,16 +472,16 @@ function AddTaskComposer({ checklistId, projectId }: { checklistId: string; proj
   return (
     <form
       onSubmit={submit}
-      className="mt-2 flex items-center gap-2 rounded-lg border border-dashed border-border-strong/80 px-2.5 transition-colors focus-within:border-accent focus-within:bg-surface-2/40"
+      className="mt-2 flex items-center gap-2 rounded-lg border border-dashed border-input/80 px-2.5 transition-colors focus-within:border-ring focus-within:bg-muted/40"
     >
-      <Plus className="size-3.5 shrink-0 text-text-3" aria-hidden="true" />
+      <Plus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       <input
         value={label}
         onChange={(event) => setLabel(event.target.value)}
         placeholder="Add a task and press Enter"
         aria-label="Add a task"
         maxLength={200}
-        className="h-9 w-full bg-transparent text-sm text-text outline-none placeholder:text-text-3"
+        className="h-9 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
       />
     </form>
   );
@@ -513,8 +513,8 @@ function ChildComposer({
 
   return (
     <div className="flex items-center gap-2 px-1.5 py-1">
-      <span className="inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border border-dashed border-border-strong">
-        <Plus className="size-3 text-text-3" aria-hidden="true" />
+      <span className="inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border border-dashed border-input">
+        <Plus className="size-3 text-muted-foreground" aria-hidden="true" />
       </span>
       <input
         autoFocus
@@ -534,7 +534,7 @@ function ChildComposer({
         placeholder="Sub-task, press Enter to add"
         aria-label="New sub-task"
         maxLength={200}
-        className="w-full rounded-md border border-border bg-surface px-2 py-1 text-sm text-text outline-none transition-colors placeholder:text-text-3 focus:border-accent focus:ring-2 focus:ring-accent/25"
+        className="w-full rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/25"
       />
     </div>
   );

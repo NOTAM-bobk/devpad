@@ -121,7 +121,7 @@ It runs as a single Cloudflare Worker with a Supabase backend. People sign in wi
 
 - Light, dark, and system themes. The choice is saved in the browser.
 - Responsive layout: sidebar on desktop, bottom navigation and a floating capture button on mobile.
-- Accessible primitives from Radix UI, visible focus rings, keyboard-friendly drag and drop, labeled controls, and reduced-motion support.
+- Accessible primitives from [shadcn/ui](https://ui.shadcn.com/) (Radix UI), visible focus rings, keyboard-friendly drag and drop, labeled controls, and reduced-motion support.
 
 ---
 
@@ -130,7 +130,7 @@ It runs as a single Cloudflare Worker with a Supabase backend. People sign in wi
 | Layer | Choice |
 | --- | --- |
 | UI | React 19, Vite 8, TypeScript 7, Tailwind CSS v4 |
-| Components | Radix UI primitives, lucide-react, sonner (toasts), TanStack Query v5 |
+| Components | [shadcn/ui](https://ui.shadcn.com/) on Radix UI primitives, lucide-react, sonner (toasts), TanStack Query v5 |
 | Drag and drop | dnd-kit (`@dnd-kit/core`, `@dnd-kit/sortable`) |
 | Markdown | react-markdown, remark-gfm, rehype-highlight |
 | Routing | React Router 7 |

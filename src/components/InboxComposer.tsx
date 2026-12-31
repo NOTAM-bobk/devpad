@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { useCapture } from "../lib/mutations";
 import { MOD_KEY } from "../lib/utils";
 import { Button } from "./ui/button";
-import { Kbd } from "./ui/badge";
+import { Kbd } from "./ui/kbd";
 
 interface InboxComposerProps {
   projectId: string | null;
@@ -46,10 +46,10 @@ export function InboxComposer({ projectId, placeholder, hint }: InboxComposerPro
         event.preventDefault();
         submit();
       }}
-      className="rounded-2xl border border-border bg-surface p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors focus-within:border-accent/70"
+      className="rounded-xl border border-border bg-card p-3 transition-colors focus-within:border-ring"
     >
       <div className="flex items-start gap-2.5">
-        <PenLine className="mt-1.5 size-4 shrink-0 text-accent-strong" aria-hidden="true" />
+        <PenLine className="mt-1.5 size-4 shrink-0 text-brand-strong" aria-hidden="true" />
         <textarea
           ref={textareaRef}
           value={text}
@@ -58,15 +58,15 @@ export function InboxComposer({ projectId, placeholder, hint }: InboxComposerPro
           rows={2}
           placeholder={placeholder ?? "Drop a raw thought, prompt, or link…"}
           aria-label="Capture a note"
-          className="min-h-[3.25rem] w-full resize-y bg-transparent py-1 text-[15px] leading-relaxed text-text outline-none placeholder:text-text-3"
+          className="min-h-[3.25rem] w-full resize-y bg-transparent py-1 text-[15px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
         />
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
-        <span className="text-xs text-text-3">{hint ?? "Links, prompts, and rough notes all work here."}</span>
+        <span className="text-xs text-muted-foreground">{hint ?? "Links, prompts, and rough notes all work here."}</span>
         <Button type="submit" variant="primary" size="sm" disabled={!text.trim() || capture.isPending}>
           <Send aria-hidden="true" />
           {capture.isPending ? "Saving…" : "Capture"}
-          <Kbd className="ml-0.5 hidden border-on-accent/20 bg-on-accent/10 text-on-accent sm:inline-flex">
+          <Kbd className="ml-0.5 hidden border-primary-foreground/20 bg-primary-foreground/10 text-primary-foreground sm:inline-flex">
             {MOD_KEY}↵
           </Kbd>
         </Button>

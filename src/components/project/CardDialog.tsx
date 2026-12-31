@@ -7,7 +7,9 @@ import { Markdown } from "../Markdown";
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
-import { Field, Input, Textarea } from "../ui/input";
+import { Field } from "../ui/field";
+import { Input } from "../ui/input";
+import { Textarea } from "../ui/textarea";
 import { Segmented } from "../ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { TagInput } from "../ui/tag-input";
@@ -120,7 +122,7 @@ export function CardDialog({ open, onOpenChange, workspace, card, defaultColumnI
                 maxLength={160}
               />
               {error ? (
-                <p className="text-xs text-danger" role="alert">
+                <p className="text-xs text-destructive" role="alert">
                   {error}
                 </p>
               ) : null}
@@ -166,7 +168,7 @@ export function CardDialog({ open, onOpenChange, workspace, card, defaultColumnI
 
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="card-description" className="text-[13px] font-medium text-text-2">
+                <label htmlFor="card-description" className="text-[13px] font-medium text-foreground/75">
                   Notes
                 </label>
                 <Segmented
@@ -181,11 +183,11 @@ export function CardDialog({ open, onOpenChange, workspace, card, defaultColumnI
                 />
               </div>
               {mode === "preview" ? (
-                <div className="min-h-[160px] max-h-[300px] overflow-y-auto rounded-lg border border-border bg-surface-2/40 p-3">
+                <div className="min-h-[160px] max-h-[300px] overflow-y-auto rounded-lg border border-border bg-muted/40 p-3">
                   {description.trim() ? (
                     <Markdown>{description}</Markdown>
                   ) : (
-                    <p className="text-sm text-text-3">Nothing to preview yet.</p>
+                    <p className="text-sm text-muted-foreground">Nothing to preview yet.</p>
                   )}
                 </div>
               ) : (
@@ -198,7 +200,7 @@ export function CardDialog({ open, onOpenChange, workspace, card, defaultColumnI
                   className="min-h-[160px]"
                 />
               )}
-              <p className="text-xs leading-relaxed text-text-3">Markdown works here: lists, checkboxes, code, and links.</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">Markdown works here: lists, checkboxes, code, and links.</p>
             </div>
 
             <DialogFooter className="flex-wrap gap-3 sm:justify-between">
@@ -207,7 +209,7 @@ export function CardDialog({ open, onOpenChange, workspace, card, defaultColumnI
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-danger hover:bg-danger-soft hover:text-danger"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     onClick={() => setConfirmDelete(true)}
                     disabled={pending}
                   >

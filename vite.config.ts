@@ -61,4 +61,9 @@ function devpadServiceWorker(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), cloudflare(), devpadServiceWorker()],
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
 });

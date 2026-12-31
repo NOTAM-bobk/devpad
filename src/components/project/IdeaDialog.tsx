@@ -18,7 +18,9 @@ import { useCreateIdea, useDeleteIdea, usePromoteIdea, useUpdateIdea } from "../
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
-import { Field, Input, Textarea } from "../ui/input";
+import { Field } from "../ui/field";
+import { Input } from "../ui/input";
+import { Textarea } from "../ui/textarea";
 import { Segmented } from "../ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 
@@ -149,8 +151,8 @@ export function IdeaDialog({ open, onOpenChange, workspace, idea }: IdeaDialogPr
               <div className="flex min-w-0 items-start gap-2.5">
                 <SquareKanban className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-text">On the board</p>
-                  <p className="truncate text-xs text-text-2">
+                  <p className="text-xs font-medium text-foreground">On the board</p>
+                  <p className="truncate text-xs text-foreground/75">
                     {linkedCard ? (
                       <>
                         “{linkedCard.title}” in {linkedColumn?.name ?? "a column"}
@@ -184,7 +186,7 @@ export function IdeaDialog({ open, onOpenChange, workspace, idea }: IdeaDialogPr
                 maxLength={160}
               />
               {error ? (
-                <p className="text-xs text-danger" role="alert">
+                <p className="text-xs text-destructive" role="alert">
                   {error}
                 </p>
               ) : null}
@@ -218,9 +220,9 @@ export function IdeaDialog({ open, onOpenChange, workspace, idea }: IdeaDialogPr
 
               {promoted ? (
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[13px] font-medium text-text-2">Status</span>
+                  <span className="text-[13px] font-medium text-foreground/75">Status</span>
                   <div className="flex h-9 items-center">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-info-soft px-2.5 py-1 text-xs font-medium text-info">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-info-soft px-2.5 py-1 text-xs font-medium text-info">
                       {IDEA_STATUS_LABELS.promoted}
                     </span>
                   </div>
@@ -260,7 +262,7 @@ export function IdeaDialog({ open, onOpenChange, workspace, idea }: IdeaDialogPr
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-danger hover:bg-danger-soft hover:text-danger"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     onClick={() => setConfirmDelete(true)}
                     disabled={pending}
                   >

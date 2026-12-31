@@ -107,17 +107,17 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-text-2">
+        <p className="text-[13px] text-foreground/75">
           {milestones.length === 0 ? (
             "No milestones yet"
           ) : (
             <>
-              <span className="font-medium text-text">{milestones.length}</span>{" "}
+              <span className="font-medium text-foreground">{milestones.length}</span>{" "}
               {milestones.length === 1 ? "milestone" : "milestones"}
               {range ? (
                 <>
                   {" "}
-                  · <span className="text-text-3">{formatDay(msToDay(range.start))} → {formatDay(msToDay(range.end))}</span>
+                  · <span className="text-muted-foreground">{formatDay(msToDay(range.start))} → {formatDay(msToDay(range.end))}</span>
                 </>
               ) : null}
             </>
@@ -163,7 +163,7 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
             return (
               <div key={milestone.id} className="flex gap-3 sm:gap-4">
                 <div className="flex w-7 shrink-0 flex-col items-center">
-                  <span className="inline-flex size-7 items-center justify-center rounded-full border border-border bg-surface font-mono text-[11px] font-medium text-text-2">
+                  <span className="inline-flex size-7 items-center justify-center rounded-full border border-border bg-card font-mono text-[11px] font-medium text-foreground/75">
                     {String(index + 1).padStart(2, "0")}
                   </span>
                   {index < milestones.length - 1 ? (
@@ -171,19 +171,19 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
                   ) : null}
                 </div>
 
-                <article className="mb-5 min-w-0 flex-1 rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-border-strong">
+                <article className="mb-5 min-w-0 flex-1 rounded-xl border border-border bg-card p-4 transition-colors hover:border-input">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="break-words font-display text-[17px] font-semibold leading-snug tracking-[-0.015em] text-text">
+                      <h3 className="break-words font-display text-[17px] font-semibold leading-snug tracking-[-0.015em] text-foreground">
                         <button
                           type="button"
                           onClick={() => openEdit(milestone)}
-                          className="rounded-sm text-left transition-colors hover:text-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                          className="rounded-sm text-left transition-colors hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {milestone.title}
                         </button>
                       </h3>
-                      <p className="mt-1 inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-text-3">
+                      <p className="mt-1 inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
                         <CalendarRange className="size-3.5 shrink-0" aria-hidden="true" />
                         {dates}
                       </p>
@@ -194,7 +194,7 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
                           variant="ghost"
                           size="iconSm"
                           aria-label={`Move ${milestone.title} up`}
-                          className="size-7 text-text-3 hover:bg-surface-2 hover:text-text"
+                          className="size-7 text-muted-foreground hover:bg-muted hover:text-foreground"
                           disabled={index === 0}
                           onClick={() => moveBy(index, -1)}
                         >
@@ -206,7 +206,7 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
                           variant="ghost"
                           size="iconSm"
                           aria-label={`Move ${milestone.title} down`}
-                          className="size-7 text-text-3 hover:bg-surface-2 hover:text-text"
+                          className="size-7 text-muted-foreground hover:bg-muted hover:text-foreground"
                           disabled={index === milestones.length - 1}
                           onClick={() => moveBy(index, 1)}
                         >
@@ -218,7 +218,7 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
                           <Button
                             variant="ghost"
                             size="iconSm"
-                            className="size-7 text-text-3 hover:bg-surface-2 hover:text-text"
+                            className="size-7 text-muted-foreground hover:bg-muted hover:text-foreground"
                             aria-label={`Actions for ${milestone.title}`}
                           >
                             <MoreHorizontal aria-hidden="true" />
@@ -240,7 +240,7 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
                   </div>
 
                   {milestone.description ? (
-                    <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-text-2">
+                    <p className="mt-2 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-foreground/75">
                       {milestone.description}
                     </p>
                   ) : null}
@@ -250,8 +250,8 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
                   ) : null}
 
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <span className="shrink-0 text-xs text-text-3">
-                      <span className="font-medium text-text-2">
+                    <span className="shrink-0 text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground/75">
                         {done}/{cards.length}
                       </span>{" "}
                       cards done
@@ -261,7 +261,6 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
                       className="h-1.5 min-w-[80px] flex-1"
                       label={`${milestone.title} progress`}
                     />
-                    <span className="shrink-0 font-mono text-[11px] text-text-3">{percent}%</span>
                   </div>
 
                   {cards.length > 0 ? (
@@ -275,16 +274,16 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
                             onClick={() => onOpenCard(card)}
                             title={card.title}
                             className={cn(
-                              "inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                              "inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2 py-1 text-left text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                               isDone
-                                ? "border-border bg-surface-2/40 text-text-3 line-through decoration-text-3/60"
-                                : "border-border bg-surface-2/70 text-text hover:border-border-strong",
+                                ? "border-border bg-muted/40 text-muted-foreground line-through decoration-muted-foreground/60"
+                                : "border-border bg-muted/70 text-foreground hover:border-input",
                             )}
                           >
                             {isDone ? (
                               <Check className="size-3 shrink-0 text-success" aria-hidden="true" />
                             ) : (
-                              <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+                              <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
                             )}
                             <span className="truncate">{card.title}</span>
                           </button>
@@ -292,7 +291,7 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
                       })}
                     </div>
                   ) : (
-                    <p className="mt-3 text-xs text-text-3">
+                    <p className="mt-3 text-xs text-muted-foreground">
                       No cards in this milestone yet. Open a card and pick this milestone to place it here.
                     </p>
                   )}
@@ -304,12 +303,12 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
           {unassigned.length > 0 ? (
             <section
               aria-label="Cards not in a milestone"
-              className="rounded-2xl border border-dashed border-border-strong/70 bg-surface/40 p-4"
+              className="rounded-xl border border-dashed border-input/70 bg-card/40 p-4"
             >
-              <h3 className="text-[13px] font-medium text-text-2">
-                Not in a milestone <span className="font-mono text-text-3">{unassigned.length}</span>
+              <h3 className="text-[13px] font-medium text-foreground/75">
+                Not in a milestone <span className="font-mono text-muted-foreground">{unassigned.length}</span>
               </h3>
-              <p className="mt-0.5 text-xs text-text-3">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Open a card and pick a milestone to place it on the timeline.
               </p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -319,7 +318,7 @@ export function Timeline({ workspace, onOpenCard }: TimelineProps) {
                     type="button"
                     onClick={() => onOpenCard(card)}
                     title={card.title}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-left text-xs text-text-2 transition-colors hover:border-border-strong hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1 text-left text-xs text-foreground/75 transition-colors hover:border-input hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="truncate">{card.title}</span>
                   </button>
@@ -396,14 +395,14 @@ function MilestoneBar({
   }
 
   return (
-    <div className="relative mt-3 h-2 w-full rounded-full bg-surface-2" aria-hidden="true">
+    <div className="relative mt-3 h-2 w-full rounded-full bg-muted" aria-hidden="true">
       <div
-        className="absolute inset-y-0 rounded-full bg-accent"
+        className="absolute inset-y-0 rounded-full bg-primary"
         style={{ left: `${left}%`, width: `${width}%` }}
       />
       {todayPct !== null ? (
         <div
-          className="absolute -inset-y-1 w-px rounded-full bg-text/50"
+          className="absolute -inset-y-1 w-px rounded-full bg-foreground/50"
           style={{ left: `${todayPct}%` }}
         />
       ) : null}

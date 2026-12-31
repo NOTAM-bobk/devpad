@@ -14,7 +14,9 @@ import { useCreateProject, useUpdateProject } from "../../lib/mutations";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
-import { Field, Input, Textarea } from "../ui/input";
+import { Field } from "../ui/field";
+import { Input } from "../ui/input";
+import { Textarea } from "../ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { TagInput } from "../ui/tag-input";
 
@@ -122,7 +124,7 @@ export function ProjectDialog({ open, onOpenChange, project, onSaved }: ProjectD
               aria-invalid={Boolean(error)}
             />
             {error ? (
-              <p className="text-xs text-danger" role="alert">
+              <p className="text-xs text-destructive" role="alert">
                 {error}
               </p>
             ) : null}
@@ -156,7 +158,7 @@ export function ProjectDialog({ open, onOpenChange, project, onSaved }: ProjectD
             </Field>
 
             <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium text-text-2" id="project-color-label">
+              <span className="text-[13px] font-medium text-foreground/75" id="project-color-label">
                 Accent
               </span>
               <div className="flex h-9 items-center gap-2" role="group" aria-labelledby="project-color-label">
@@ -170,8 +172,8 @@ export function ProjectDialog({ open, onOpenChange, project, onSaved }: ProjectD
                       aria-pressed={active}
                       onClick={() => setColor(key)}
                       className={cn(
-                        "size-6 rounded-full transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
-                        active ? "ring-2 ring-text ring-offset-2 ring-offset-surface" : "",
+                        "size-6 rounded-full focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                        active ? "ring-2 ring-foreground ring-offset-2 ring-offset-card" : "",
                       )}
                       style={{ background: PROJECT_COLORS[key] }}
                     />

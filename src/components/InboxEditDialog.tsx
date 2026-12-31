@@ -3,7 +3,8 @@ import { HINT_LABELS, INBOX_HINTS, type InboxHint, type InboxItem } from "../../
 import { useUpdateInboxItem } from "../lib/mutations";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
-import { Field, Textarea } from "./ui/input";
+import { Field } from "./ui/field";
+import { Textarea } from "./ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
 interface InboxEditDialogProps {
@@ -62,7 +63,7 @@ export function InboxEditDialog({ open, onOpenChange, item, projectId }: InboxEd
               maxLength={20000}
             />
             {error ? (
-              <p className="text-xs text-danger" role="alert">
+              <p className="text-xs text-destructive" role="alert">
                 {error}
               </p>
             ) : null}

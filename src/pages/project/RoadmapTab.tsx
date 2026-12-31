@@ -81,7 +81,7 @@ export function RoadmapTab() {
             { value: "timeline", label: "Timeline", icon: CalendarRange },
           ]}
         />
-        <span className="hidden text-xs text-text-3 sm:block">
+        <span className="hidden text-xs text-muted-foreground sm:block">
           {ws.project.counts.cards === 1 ? "1 card" : `${ws.project.counts.cards} cards`} ·{" "}
           {ws.project.counts.milestones === 1 ? "1 milestone" : `${ws.project.counts.milestones} milestones`}
         </span>

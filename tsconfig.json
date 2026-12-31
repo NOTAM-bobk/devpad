@@ -14,6 +14,9 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true,
+    "paths": {
+      "@/*": ["./src/*"]
+    },
     "types": ["vite/client", "@cloudflare/vitest-plugin/types"]
   },
   "include": [

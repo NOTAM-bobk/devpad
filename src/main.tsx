@@ -7,11 +7,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-import { Toaster } from "sonner";
 import App from "./App";
+import { Toaster } from "./components/ui/sonner";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { AuthProvider } from "./hooks/use-auth";
-import { ThemeProvider, useTheme } from "./hooks/use-theme";
+import { ThemeProvider } from "./hooks/use-theme";
 import { initPWA } from "./lib/pwa";
 
 const queryClient = new QueryClient({
@@ -31,27 +31,17 @@ window.addEventListener("devpad:synced", () => {
 });
 
 function ThemedToaster() {
-  const { resolved } = useTheme();
   return (
     <Toaster
-      theme={resolved}
       position="bottom-right"
       offset={{ bottom: 20, right: 20 }}
       mobileOffset={{ bottom: 88, right: 12, left: 12 }}
       toastOptions={{
-        style: {
-          background: "var(--surface)",
-          color: "var(--text)",
-          border: "1px solid var(--border)",
-          borderRadius: "14px",
-          boxShadow: "0 18px 40px -12px rgba(0, 0, 0, 0.35)",
-          fontFamily: "var(--font-sans)",
-          fontSize: "13.5px",
-        },
         classNames: {
-          description: "!text-text-2",
-          actionButton: "!rounded-lg !bg-accent !font-medium !text-on-accent",
-          cancelButton: "!rounded-lg !bg-surface-2 !text-text-2",
+          toast: "font-sans text-sm",
+          description: "!text-muted-foreground",
+          actionButton: "!rounded-md !bg-primary !font-medium !text-primary-foreground",
+          cancelButton: "!rounded-md !bg-muted !text-muted-foreground",
         },
       }}
     />

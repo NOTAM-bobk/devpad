@@ -21,7 +21,9 @@ import { colorHex, type ProjectSummary } from "../../shared/types";
 import { LogoMark } from "../components/Logo";
 import { ProjectDialog } from "../components/project/ProjectDialog";
 import { StatusBadge } from "../components/StatusBadge";
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { Card, CardContent } from "../components/ui/card";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import {
   DropdownMenu,
@@ -31,15 +33,15 @@ import {
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
 import { EmptyState } from "../components/ui/empty-state";
-import { Progress } from "../components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { Skeleton } from "../components/ui/badge";
+import { Skeleton } from "../components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useDocumentTitle } from "../hooks/use-debounced-value";
 import { api, type ImportResponse } from "../lib/api";
 import { downloadProjectExport } from "../lib/export-client";
 import { useCreateSampleProject, useDeleteProject, useUpdateProject } from "../lib/mutations";
 import { useProjects } from "../lib/queries";
-import { cn, formatRelative } from "../lib/utils";
+import { formatRelative } from "../lib/utils";
 
 type FilterKey = "active" | "idea" | "building" | "paused" | "shipped" | "archived";
 type SortKey = "updated" | "name" | "progress";
@@ -188,12 +190,12 @@ export function DashboardPage() {
 
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-[32px] font-semibold leading-tight tracking-[-0.03em] text-text sm:text-[36px]">
+          <h1 className="font-display text-[32px] leading-tight font-semibold tracking-[-0.03em] text-foreground sm:text-[36px]">
             Projects
           </h1>
-          <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-text-2">
+          <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
             Prompts, boards, checklists, and files for everything you are building.
           </p>
         </div>
@@ -206,74 +208,67 @@ export function DashboardPage() {
             aria-label="Import JSON backup"
             onChange={(event) => void importBackup(event)}
           />
-          <Button
-            variant="secondary"
-            size="lg"
-            onClick={() => importInputRef.current?.click()}
-            disabled={importing}
-          >
+          <Button variant="outline" size="lg" onClick={() => importInputRef.current?.click()} disabled={importing}>
             <Upload aria-hidden="true" />
             {importing ? "Importing…" : "Import backup"}
           </Button>
-          <Button variant="primary" size="lg" onClick={openCreate}>
+          <Button size="lg" onClick={openCreate}>
             <Plus aria-hidden="true" />
             New project
           </Button>
         </div>
-      </div>
+      </header>
 
       {hasProjects ? (
-        <div className="mt-6 grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-surface/70">
+        <div className="mt-6 grid gap-3 sm:grid-cols-3">
           {[
-            { label: "Active projects", value: String(stats.active) },
+            { label: "Active projects", value: String(stats.active), detail: undefined },
             {
               label: "Tasks done",
-              value: stats.tasksTotal > 0 ? `${stats.tasksDone} of ${stats.tasksTotal}` : "0",
+              value: String(stats.tasksDone),
+              detail: stats.tasksTotal > 0 ? `of ${stats.tasksTotal}` : undefined,
             },
-            { label: "Prompts saved", value: String(stats.prompts) },
+            { label: "Prompts saved", value: String(stats.prompts), detail: undefined },
           ].map((item) => (
-            <div key={item.label} className="px-4 py-3.5 sm:px-5">
-              <p className="font-display text-xl font-semibold tracking-[-0.02em] text-text tabular-nums sm:text-2xl">{item.value}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-text-3 sm:text-xs">{item.label}</p>
-            </div>
+            <Card key={item.label} className="gap-0 py-0 shadow-none">
+              <CardContent className="px-5 py-4">
+                <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                <p className="mt-1.5 font-display text-2xl leading-none font-semibold tracking-[-0.02em] text-foreground tabular-nums">
+                  {item.value}
+                  {item.detail ? (
+                    <span className="ml-1.5 font-sans text-sm font-normal tracking-normal text-muted-foreground">
+                      {item.detail}
+                    </span>
+                  ) : null}
+                </p>
+              </CardContent>
+            </Card>
           ))}
         </div>
       ) : null}
 
       {hasProjects ? (
-        <div className="mt-5 flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter projects by status">
-            {FILTERS.map((item) => {
-              const count = allProjects.filter((project) => matchesFilter(project, item.key)).length;
-              const active = filter === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setFilter(item.key)}
-                  className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                    active
-                      ? "border-border-strong bg-surface-2 text-text"
-                      : "border-transparent text-text-2 hover:bg-surface-2/70 hover:text-text",
-                  )}
-                >
-                  {item.label}
-                  <span className="font-mono text-[11px] tabular-nums text-text-3">{count}</span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="mt-6 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <Tabs value={filter} onValueChange={(value) => setFilter(value as FilterKey)} className="max-w-full gap-0">
+            <TabsList className="dp-no-scrollbar h-9 max-w-full justify-start overflow-x-auto">
+              {FILTERS.map((item) => {
+                const count = allProjects.filter((project) => matchesFilter(project, item.key)).length;
+                return (
+                  <TabsTrigger key={item.key} value={item.key} className="gap-1.5 px-3 text-[13px]">
+                    {item.label}
+                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{count}</span>
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </Tabs>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="md" asChild className="w-full justify-start text-text-2 sm:w-56">
+            <Button variant="outline" size="md" asChild className="w-full justify-start text-muted-foreground sm:w-52">
               <Link to="/search">
                 <Search aria-hidden="true" />
                 <span className="flex-1">Search everything</span>
-                <span className="hidden items-center gap-0.5 font-mono text-[10px] text-text-3 sm:flex">
-                  /
-                </span>
+                <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">/</span>
               </Link>
             </Button>
             {allTags.length > 0 ? (
@@ -298,7 +293,7 @@ export function DashboardPage() {
               <SelectContent>
                 <SelectItem value="updated">Recently updated</SelectItem>
                 <SelectItem value="name">Name A–Z</SelectItem>
-                <SelectItem value="progress">Progress</SelectItem>
+                <SelectItem value="progress">Most complete</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -306,46 +301,44 @@ export function DashboardPage() {
       ) : null}
 
       {isLoading ? (
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton key={index} className="h-[230px] rounded-2xl" />
+            <Skeleton key={index} className="h-[212px] rounded-xl" />
           ))}
         </div>
       ) : isError ? (
-        <div className="mt-8">
+        <div className="mt-6">
           <EmptyState
             icon={FolderKanban}
             title="Could not load projects"
             description="The server did not answer. Check your connection and try again."
             action={
-              <Button variant="primary" onClick={() => void refetch()}>
-                Try again
-              </Button>
+              <Button onClick={() => void refetch()}>Try again</Button>
             }
           />
         </div>
       ) : !hasProjects ? (
-        <div className="mt-8 rounded-3xl border border-dashed border-border-strong/80 bg-surface/50 px-6 py-14 text-center sm:px-12 sm:py-16">
-          <div className="mx-auto mb-5 flex size-14 items-center justify-center rounded-2xl border border-border bg-surface shadow-sm">
+        <Card className="mt-6 items-center gap-0 border-dashed bg-card/50 px-6 py-14 text-center shadow-none sm:px-12 sm:py-16">
+          <div className="mx-auto mb-5 flex size-14 items-center justify-center rounded-xl border border-border bg-card">
             <LogoMark className="size-8" />
           </div>
-          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-text">
+          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-foreground">
             Your next project starts here
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-text-2">
+          <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-muted-foreground">
             Give an idea its own workspace: saved AI prompts, a drag-and-drop roadmap, feature ideas, checklists, and
             project files.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-            <Button variant="primary" size="lg" onClick={openCreate}>
+            <Button size="lg" onClick={openCreate}>
               <Plus aria-hidden="true" />
               New project
             </Button>
-            <Button size="lg" onClick={loadSample} disabled={sampleProject.isPending}>
+            <Button variant="outline" size="lg" onClick={loadSample} disabled={sampleProject.isPending}>
               {sampleProject.isPending ? "Adding sample…" : "Load sample project"}
             </Button>
           </div>
-          <div className="mx-auto mt-8 flex max-w-lg flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-text-3">
+          <div className="mx-auto mt-8 flex max-w-lg flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
             {FEATURES.map((feature) => (
               <span key={feature.label} className="inline-flex items-center gap-1.5">
                 <feature.icon className="size-3.5" aria-hidden="true" />
@@ -353,9 +346,9 @@ export function DashboardPage() {
               </span>
             ))}
           </div>
-        </div>
+        </Card>
       ) : visible.length === 0 ? (
-        <div className="mt-8">
+        <div className="mt-6">
           <EmptyState
             icon={FolderKanban}
             title="No projects match these filters"
@@ -363,7 +356,7 @@ export function DashboardPage() {
             action={
               filtersActive ? (
                 <Button
-                  variant="secondary"
+                  variant="outline"
                   onClick={() => {
                     setFilter("active");
                     setTag("all");
@@ -376,119 +369,122 @@ export function DashboardPage() {
           />
         </div>
       ) : (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {visible.map((project) => (
-            <article
-              key={project.id}
-              className="group relative flex flex-col rounded-2xl border border-border bg-surface p-5 pl-6 transition-colors duration-150 hover:border-border-strong has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
-            >
-              <span
-                aria-hidden="true"
-                className="absolute inset-y-4 left-0 w-1 rounded-r-full"
-                style={{ background: colorHex(project.color) }}
-              />
-              <div className="flex items-start justify-between gap-3">
-                <h2 className="min-w-0 font-display text-[19px] font-semibold leading-snug tracking-[-0.02em] text-text">
-                  <Link
-                    to={`/projects/${project.id}`}
-                    className="rounded-sm outline-none after:absolute after:inset-0 after:rounded-2xl"
-                  >
-                    {project.name}
-                  </Link>
-                </h2>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="iconSm"
-                      aria-label={`Project actions for ${project.name}`}
-                      className="relative z-10 -mr-1 -mt-1 shrink-0 opacity-70 transition-opacity group-hover:opacity-100 data-[state=open]:opacity-100"
-                    >
-                      <MoreHorizontal aria-hidden="true" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => navigate(`/projects/${project.id}`)}>
-                      <FolderOpen aria-hidden="true" />
-                      Open project
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onSelect={() => {
-                        setEditing(project);
-                        setDialogOpen(true);
-                      }}
-                    >
-                      <Pencil aria-hidden="true" />
-                      Edit project
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => void exportJson(project)}>
-                      <Download aria-hidden="true" />
-                      Export as JSON
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        updateProject.mutate({
-                          id: project.id,
-                          patch: { status: project.status === "archived" ? "building" : "archived" },
-                          successMessage: project.status === "archived" ? "Project restored" : "Project archived",
-                        })
-                      }
-                    >
-                      {project.status === "archived" ? (
-                        <ArchiveRestore aria-hidden="true" />
-                      ) : (
-                        <Archive aria-hidden="true" />
-                      )}
-                      {project.status === "archived" ? "Restore project" : "Archive project"}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem variant="danger" onSelect={() => setDeleting(project)}>
-                      <Trash2 aria-hidden="true" />
-                      Delete project
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {visible.map((project) => {
+            const done = project.counts.cards_done + project.counts.checklist_done;
+            const total = project.counts.cards + project.counts.checklist_items;
+            return (
+              <Card
+                key={project.id}
+                className="group relative gap-0 overflow-hidden py-0 pl-1.5 transition-colors hover:border-input has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-4 left-0 w-1 rounded-r-full"
+                  style={{ background: colorHex(project.color) }}
+                />
+                <CardContent className="flex flex-1 flex-col px-5 pt-5 pb-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="min-w-0 font-display text-[19px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
+                      <Link
+                        to={`/projects/${project.id}`}
+                        className="rounded-sm outline-none after:absolute after:inset-0 after:rounded-xl"
+                      >
+                        {project.name}
+                      </Link>
+                    </h2>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="iconSm"
+                          aria-label={`Project actions for ${project.name}`}
+                          className="relative z-10 -mt-1 -mr-1 size-7 shrink-0"
+                        >
+                          <MoreHorizontal aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => navigate(`/projects/${project.id}`)}>
+                          <FolderOpen aria-hidden="true" />
+                          Open project
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => {
+                            setEditing(project);
+                            setDialogOpen(true);
+                          }}
+                        >
+                          <Pencil aria-hidden="true" />
+                          Edit project
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => void exportJson(project)}>
+                          <Download aria-hidden="true" />
+                          Export as JSON
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onSelect={() =>
+                            updateProject.mutate({
+                              id: project.id,
+                              patch: { status: project.status === "archived" ? "building" : "archived" },
+                              successMessage: project.status === "archived" ? "Project restored" : "Project archived",
+                            })
+                          }
+                        >
+                          {project.status === "archived" ? (
+                            <ArchiveRestore aria-hidden="true" />
+                          ) : (
+                            <Archive aria-hidden="true" />
+                          )}
+                          {project.status === "archived" ? "Restore project" : "Archive project"}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem variant="danger" onSelect={() => setDeleting(project)}>
+                          <Trash2 aria-hidden="true" />
+                          Delete project
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
 
-              <p className="mt-1.5 line-clamp-2 min-h-[2.7em] text-sm leading-relaxed text-text-2">
-                {project.summary || "No summary yet."}
-              </p>
+                  <p className="mt-1.5 line-clamp-2 min-h-[2.7em] text-sm leading-relaxed text-muted-foreground">
+                    {project.summary || "No summary yet."}
+                  </p>
 
-              {project.tech_stack.length > 0 ? (
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  {project.tech_stack.slice(0, 3).map((item) => (
-                    <span
-                      key={item}
-                      className="rounded-md border border-border/70 bg-surface-2 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-text-2"
-                    >
-                      {item}
-                    </span>
-                  ))}
-                  {project.tech_stack.length > 3 ? (
-                    <span className="text-[11px] text-text-3">+{project.tech_stack.length - 3}</span>
+                  {project.tech_stack.length > 0 ? (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      {project.tech_stack.slice(0, 3).map((item) => (
+                        <Badge key={item} variant="secondary" className="font-mono text-[10.5px] font-medium">
+                          {item}
+                        </Badge>
+                      ))}
+                      {project.tech_stack.length > 3 ? (
+                        <span className="text-[11px] text-muted-foreground">+{project.tech_stack.length - 3}</span>
+                      ) : null}
+                    </div>
                   ) : null}
+
+                  <div className="flex-1" />
+
+                  <p className="mt-4 text-xs text-muted-foreground">
+                    {total > 0 ? (
+                      <>
+                        <span className="font-medium text-foreground tabular-nums">{done}</span> of{" "}
+                        <span className="tabular-nums">{total}</span> tasks done
+                      </>
+                    ) : (
+                      "No tasks yet"
+                    )}
+                  </p>
+                </CardContent>
+
+                <div className="flex items-center justify-between gap-2 border-t border-border px-5 py-3">
+                  <StatusBadge status={project.status} />
+                  <span className="text-xs text-muted-foreground">Updated {formatRelative(project.updated_at)}</span>
                 </div>
-              ) : null}
-
-              <div className="flex-1" />
-
-              <div className="mt-5 space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-text-2">{project.progress}% complete</span>
-                  <span className="tabular-nums text-text-3">
-                    {project.counts.cards_done + project.counts.checklist_done}/
-                    {project.counts.cards + project.counts.checklist_items} tasks
-                  </span>
-                </div>
-                <Progress value={project.progress} color={colorHex(project.color)} label={`${project.name} progress`} />
-              </div>
-
-              <div className="mt-4 flex items-center justify-between gap-2">
-                <StatusBadge status={project.status} />
-                <span className="text-xs text-text-3">Updated {formatRelative(project.updated_at)}</span>
-              </div>
-            </article>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 

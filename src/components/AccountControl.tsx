@@ -1,8 +1,9 @@
-import { LogOut, RefreshCw } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../hooks/use-auth";
 import { flushOutbox } from "../lib/offline/sync";
 import { getStatus } from "../lib/offline/store";
+import { Avatar, AvatarFallback } from "./ui/avatar";
 import { Button } from "./ui/button";
 import {
   Dialog,
@@ -12,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "./ui/dialog";
+import { Spinner } from "./ui/spinner";
 
 function useSignOutFlow() {
   const { signOut } = useAuth();
@@ -65,7 +67,10 @@ function SignOutDialog({
           </DialogDescription>
         </DialogHeader>
         {error ? (
-          <p role="alert" className="mt-4 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-[13px] leading-relaxed text-danger">
+          <p
+            role="alert"
+            className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] leading-relaxed text-destructive"
+          >
             {error}
           </p>
         ) : null}
@@ -74,7 +79,7 @@ function SignOutDialog({
             Cancel
           </Button>
           <Button variant="dangerSolid" onClick={() => void run()} disabled={busy}>
-            {busy ? <RefreshCw className="animate-spin" aria-hidden="true" /> : <LogOut aria-hidden="true" />}
+            {busy ? <Spinner className="size-4" /> : <LogOut aria-hidden="true" />}
             {busy ? "Signing out…" : "Sign out"}
           </Button>
         </DialogFooter>
@@ -83,14 +88,13 @@ function SignOutDialog({
   );
 }
 
-function Avatar({ username, className = "size-8 text-[12px]" }: { username: string; className?: string }) {
+function UserAvatar({ username, className }: { username: string; className?: string }) {
   return (
-    <span
-      aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 font-display font-semibold uppercase text-text-2 ${className}`}
-    >
-      {username.slice(0, 1) || "?"}
-    </span>
+    <Avatar className={className}>
+      <AvatarFallback className="bg-muted font-display text-xs font-semibold text-foreground/75 uppercase">
+        {username.slice(0, 1) || "?"}
+      </AvatarFallback>
+    </Avatar>
   );
 }
 
@@ -102,23 +106,24 @@ export function SidebarAccount() {
   const { username } = session.user;
   return (
     <>
-      <div className="flex items-center gap-2 px-1 pb-3">
-        <Avatar username={username} className="size-7 text-[11px]" />
+      <div className="flex items-center gap-2 px-2 py-1.5">
+        <UserAvatar username={username} className="size-7" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[12.5px] font-medium leading-tight text-text" title={`@${username}`}>
+          <p className="truncate text-[12.5px] leading-tight font-medium text-foreground" title={`@${username}`}>
             {username}
           </p>
-          <p className="mt-0.5 text-[10.5px] leading-tight text-text-3">Signed in</p>
+          <p className="mt-0.5 text-[10.5px] leading-tight text-muted-foreground">Signed in</p>
         </div>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="iconSm"
           onClick={() => setConfirming(true)}
           aria-label={`Sign out of @${username}`}
           title="Sign out"
-          className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-text-3 transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="size-7 shrink-0 text-muted-foreground"
         >
-          <LogOut className="size-3.5" aria-hidden="true" />
-        </button>
+          <LogOut aria-hidden="true" />
+        </Button>
       </div>
       <SignOutDialog open={confirming} onOpenChange={setConfirming} username={username} />
     </>
@@ -133,13 +138,13 @@ export function AccountRow() {
   const { username } = session.user;
   return (
     <>
-      <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-2/50 px-3.5 py-3">
-        <Avatar username={username} />
+      <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/50 px-3 py-2.5">
+        <UserAvatar username={username} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium leading-tight text-text">@{username}</p>
-          <p className="mt-0.5 text-[11px] leading-tight text-text-3">Signed in on this device</p>
+          <p className="truncate text-[13px] leading-tight font-medium text-foreground">@{username}</p>
+          <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">Signed in on this device</p>
         </div>
-        <Button variant="secondary" size="sm" onClick={() => setConfirming(true)}>
+        <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
           <LogOut aria-hidden="true" />
           Sign out
         </Button>

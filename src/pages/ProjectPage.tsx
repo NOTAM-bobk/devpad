@@ -23,7 +23,9 @@ import { colorHex, type TabKey } from "../../shared/types";
 import { ProjectDialog } from "../components/project/ProjectDialog";
 import { useQuickCapture } from "../components/QuickCapture";
 import { StatusBadge } from "../components/StatusBadge";
+import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { Card } from "../components/ui/card";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import {
   DropdownMenu,
@@ -33,8 +35,7 @@ import {
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
 import { EmptyState } from "../components/ui/empty-state";
-import { Progress } from "../components/ui/progress";
-import { Skeleton } from "../components/ui/badge";
+import { Skeleton } from "../components/ui/skeleton";
 import { useDocumentTitle } from "../hooks/use-debounced-value";
 import { ApiError } from "../lib/api";
 import { downloadProjectExport, getProjectBrief } from "../lib/export-client";
@@ -69,16 +70,16 @@ export function ProjectPage() {
   if (isLoading) {
     return (
       <div>
-        <Skeleton className="h-5 w-24" />
+        <Skeleton className="h-8 w-28" />
         <Skeleton className="mt-5 h-10 w-2/3 max-w-md" />
-        <Skeleton className="mt-4 h-5 w-full max-w-xl" />
-        <Skeleton className="mt-6 h-12 w-full rounded-2xl" />
+        <Skeleton className="mt-3 h-5 w-full max-w-xl" />
+        <Skeleton className="mt-6 h-12 w-full rounded-xl" />
         <div className="mt-5 flex gap-2">
           {Array.from({ length: 6 }).map((_, index) => (
             <Skeleton key={index} className="h-9 w-24" />
           ))}
         </div>
-        <Skeleton className="mt-6 h-40 w-full rounded-2xl" />
+        <Skeleton className="mt-6 h-40 w-full rounded-xl" />
       </div>
     );
   }
@@ -93,7 +94,7 @@ export function ProjectPage() {
           title="Project not found"
           description="This project may have been deleted, or the link is out of date."
           action={
-            <Button variant="primary" asChild>
+            <Button asChild>
               <Link to="/">Back to projects</Link>
             </Button>
           }
@@ -109,11 +110,7 @@ export function ProjectPage() {
           icon={FolderKanban}
           title="Could not load this project"
           description="The server did not answer. Check your connection and try again."
-          action={
-            <Button variant="primary" onClick={() => void refetch()}>
-              Try again
-            </Button>
-          }
+          action={<Button onClick={() => void refetch()}>Try again</Button>}
         />
       </div>
     );
@@ -166,21 +163,20 @@ export function ProjectPage() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 rounded-md text-[13px] font-medium text-text-2 transition-colors hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
-          All projects
-        </Link>
+        <Button variant="ghost" size="sm" asChild className="-ml-2.5 text-muted-foreground">
+          <Link to="/">
+            <ArrowLeft aria-hidden="true" />
+            All projects
+          </Link>
+        </Button>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => openQuickCapture({ projectId: project.id })}>
+          <Button variant="outline" size="sm" onClick={() => openQuickCapture({ projectId: project.id })}>
             <PenLine aria-hidden="true" />
             Capture
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="secondary" size="sm" disabled={copyingBrief || exporting}>
+              <Button variant="outline" size="sm" disabled={copyingBrief || exporting}>
                 <Download aria-hidden="true" />
                 {exporting ? "Preparing…" : "Export"}
               </Button>
@@ -203,7 +199,7 @@ export function ProjectPage() {
           </DropdownMenu>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="secondary" size="iconSm" aria-label="Project actions">
+              <Button variant="outline" size="iconSm" aria-label="Project actions">
                 <MoreHorizontal aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
@@ -238,37 +234,34 @@ export function ProjectPage() {
         </div>
       </div>
 
-      <div className="mt-4 flex items-start gap-3.5">
+      <div className="mt-4 flex items-start gap-3">
         <span
           aria-hidden="true"
-          className="mt-2 hidden size-3 shrink-0 rounded-full sm:block"
+          className="mt-2.5 hidden size-2.5 shrink-0 rounded-full sm:block"
           style={{ background: colorHex(project.color) }}
         />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="break-words font-display text-[28px] font-semibold leading-tight tracking-[-0.03em] text-text sm:text-[34px]">
+            <h1 className="font-display text-[28px] leading-tight font-semibold tracking-[-0.03em] break-words text-foreground sm:text-[34px]">
               {project.name}
             </h1>
-            <StatusBadge status={project.status} className="translate-y-0.5" />
+            <StatusBadge status={project.status} />
           </div>
           {project.summary ? (
-            <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-text-2">{project.summary}</p>
+            <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">{project.summary}</p>
           ) : null}
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
             {project.tech_stack.map((item) => (
-              <span
-                key={item}
-                className="rounded-md border border-border/70 bg-surface-2 px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-text-2"
-              >
+              <Badge key={item} variant="secondary" className="font-mono text-[10.5px] font-medium">
                 {item}
-              </span>
+              </Badge>
             ))}
             {project.tags.map((item) => (
-              <span key={item} className="text-xs text-text-3">
+              <span key={item} className="text-xs text-muted-foreground">
                 #{item}
               </span>
             ))}
-            <span className="inline-flex items-center gap-1 text-xs text-text-3">
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <Clock3 className="size-3" aria-hidden="true" />
               Updated {formatRelative(project.updated_at)}
             </span>
@@ -276,79 +269,61 @@ export function ProjectPage() {
         </div>
       </div>
 
-      <div className="mt-5 flex flex-col gap-2.5 border-y border-border py-3.5 sm:flex-row sm:items-center sm:gap-5">
-        <div className="flex shrink-0 items-baseline gap-2">
-          <span className="font-display text-[22px] font-semibold leading-none tracking-[-0.02em] text-text">
-            {project.progress}%
-          </span>
-          <span className="text-xs font-medium text-text-3">complete</span>
+      <Card className="mt-5 grid grid-cols-3 gap-0 divide-x divide-border py-0 shadow-none">
+        <dl className="contents">
+        <div className="flex flex-col justify-between gap-1 px-3 py-3 sm:px-5">
+          <dt className="text-[11px] leading-tight font-medium text-muted-foreground">Cards done</dt>
+          <dd className="font-mono text-sm font-medium text-foreground tabular-nums">
+            {counts.cards_done} / {counts.cards}
+          </dd>
         </div>
-        <Progress
-          value={project.progress}
-          color={colorHex(project.color)}
-          className="h-2 flex-1"
-          label={`${project.name} progress`}
-        />
-        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-3">
-          <span>
-            <span className="font-medium tabular-nums text-text-2">
-              {counts.cards_done}/{counts.cards}
-            </span>{" "}
-            cards done
-          </span>
-          <span>
-            <span className="font-medium tabular-nums text-text-2">
-              {counts.checklist_done}/{counts.checklist_items}
-            </span>{" "}
-            tasks checked
-          </span>
+        <div className="flex flex-col justify-between gap-1 px-3 py-3 sm:px-5">
+          <dt className="text-[11px] leading-tight font-medium text-muted-foreground">Tasks checked</dt>
+          <dd className="font-mono text-sm font-medium text-foreground tabular-nums">
+            {counts.checklist_done} / {counts.checklist_items}
+          </dd>
         </div>
-      </div>
+        <div className="flex flex-col justify-between gap-1 px-3 py-3 sm:px-5">
+          <dt className="text-[11px] leading-tight font-medium text-muted-foreground">Prompts saved</dt>
+          <dd className="font-mono text-sm font-medium text-foreground tabular-nums">{counts.prompts}</dd>
+        </div>
+        </dl>
+      </Card>
 
-      <nav aria-label="Project sections" className="dp-no-scrollbar mt-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-border">
-        {TABS.map((tab) => {
-          const active = activeTab === tab.key;
-          const count = tabCounts[tab.key];
-          return (
-            <Link
-              key={tab.key}
-              to={`/projects/${project.id}/${tab.key}`}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "relative inline-flex h-10 shrink-0 items-center gap-1.5 rounded-t-lg px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                active ? "text-text" : "text-text-2 hover:text-text",
-              )}
-            >
-              <tab.icon
-                className={cn("size-3.5", active ? "text-accent-strong" : "text-text-3")}
-                aria-hidden="true"
-              />
-              {tab.label}
-              <span
+      <nav aria-label="Project sections" className="dp-no-scrollbar mt-5 overflow-x-auto">
+        <div className="inline-flex h-9 items-center rounded-lg bg-muted p-[3px] text-muted-foreground">
+          {TABS.map((tab) => {
+            const active = activeTab === tab.key;
+            const count = tabCounts[tab.key];
+            return (
+              <Link
+                key={tab.key}
+                to={`/projects/${project.id}/${tab.key}`}
+                aria-current={active ? "page" : undefined}
                 className={cn(
-                  "font-mono text-[11px] leading-none tabular-nums",
-                  active ? "text-accent-strong" : "text-text-3",
+                  "inline-flex h-[calc(100%-1px)] items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                  active
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-foreground/60 hover:text-foreground",
                 )}
               >
-                {count}
-              </span>
-              {active ? (
-                <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-accent" aria-hidden="true" />
-              ) : null}
-            </Link>
-          );
-        })}
+                <tab.icon
+                  className={cn("size-3.5", active ? "text-foreground" : "text-muted-foreground")}
+                  aria-hidden="true"
+                />
+                {tab.label}
+                <span className="font-mono text-[11px] leading-none tabular-nums text-muted-foreground">{count}</span>
+              </Link>
+            );
+          })}
+        </div>
       </nav>
 
       <div className="mt-5">
         <Outlet context={workspace} />
       </div>
 
-      <ProjectDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
-        project={project}
-      />
+      <ProjectDialog open={editOpen} onOpenChange={setEditOpen} project={project} />
       <ConfirmDialog
         open={deleteOpen}
         onOpenChange={setDeleteOpen}

@@ -6,7 +6,7 @@ import { useResourceBlobUrl } from "../../hooks/use-resource-blob";
 import { downloadResourceFile, getResourceBlob } from "../../lib/offline/files";
 import { formatBytes, formatRelative } from "../../lib/utils";
 import { Markdown } from "../Markdown";
-import { Spinner } from "../ui/badge";
+import { Spinner } from "../ui/spinner";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
 
@@ -85,7 +85,7 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
   };
 
   const retryBlock = (
-    <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border-strong text-sm text-text-2">
+    <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-input text-sm text-foreground/75">
       <p>Could not load the preview.</p>
       <Button variant="secondary" size="sm" onClick={retry}>
         Try again
@@ -100,7 +100,7 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
           <>
             <DialogHeader className="pr-14">
               <DialogTitle className="break-words text-lg">{resource.title}</DialogTitle>
-              <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-3">
+              <DialogDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <span>{isImage ? "Image" : isPdf ? "PDF document" : isMarkdown ? "Markdown file" : "Text file"}</span>
                 <span aria-hidden="true">·</span>
                 <span>{formatBytes(resource.size_bytes)}</span>
@@ -112,14 +112,14 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
             <div className="mt-4">
               {isImage ? (
                 media.loading ? (
-                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2/40 text-sm text-text-2">
+                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 text-sm text-foreground/75">
                     <Spinner />
                     Loading preview…
                   </div>
                 ) : media.error || !media.url ? (
                   retryBlock
                 ) : (
-                  <div className="flex max-h-[62dvh] items-center justify-center overflow-auto rounded-xl border border-border bg-surface-2/40 p-2">
+                  <div className="flex max-h-[62dvh] items-center justify-center overflow-auto rounded-xl border border-border bg-muted/40 p-2">
                     <img
                       src={media.url}
                       alt={resource.title}
@@ -129,7 +129,7 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
                 )
               ) : isPdf ? (
                 media.loading ? (
-                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2/40 text-sm text-text-2">
+                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 text-sm text-foreground/75">
                     <Spinner />
                     Loading preview…
                   </div>
@@ -139,17 +139,17 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
                   <iframe
                     title={resource.title}
                     src={media.url}
-                    className="h-[64dvh] w-full rounded-xl border border-border bg-surface-2/40"
+                    className="h-[64dvh] w-full rounded-xl border border-border bg-muted/40"
                   />
                 )
               ) : isText ? (
                 textState === "loading" ? (
-                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2/40 text-sm text-text-2">
+                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 text-sm text-foreground/75">
                     <Spinner />
                     Loading preview…
                   </div>
                 ) : textState === "error" ? (
-                  <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border-strong text-sm text-text-2">
+                  <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-input text-sm text-foreground/75">
                     <p>Could not load the preview.</p>
                     <Button variant="secondary" size="sm" onClick={retry}>
                       Try again
@@ -158,16 +158,16 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
                 ) : (
                   <div>
                     {isMarkdown ? (
-                      <div className="max-h-[58dvh] overflow-auto rounded-xl border border-border bg-surface-2/50 p-4">
+                      <div className="max-h-[58dvh] overflow-auto rounded-xl border border-border bg-muted/50 p-4">
                         <Markdown>{text ?? ""}</Markdown>
                       </div>
                     ) : (
-                      <pre className="max-h-[58dvh] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-surface-2/50 p-4 font-mono text-xs leading-relaxed text-text">
+                      <pre className="max-h-[58dvh] overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-muted/50 p-4 font-mono text-xs leading-relaxed text-foreground">
                         {text ?? ""}
                       </pre>
                     )}
                     {truncated ? (
-                      <p className="mt-2 text-xs text-text-3">
+                      <p className="mt-2 text-xs text-muted-foreground">
                         Preview cut off after {PREVIEW_LIMIT.toLocaleString("en-US")} characters. Download the file to
                         read all of it.
                       </p>
@@ -175,7 +175,7 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
                   </div>
                 )
               ) : (
-                <div className="rounded-xl border border-dashed border-border-strong p-6 text-center text-sm text-text-2">
+                <div className="rounded-xl border border-dashed border-input p-6 text-center text-sm text-foreground/75">
                   No preview for this file type. Download it to take a look.
                 </div>
               )}

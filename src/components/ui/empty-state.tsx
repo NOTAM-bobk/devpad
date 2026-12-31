@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { cn } from "../../lib/utils";
+import { cn } from "@/lib/utils";
+import { Card } from "./card";
 
 interface EmptyStateProps {
   icon: LucideIcon;
@@ -14,24 +15,24 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon: Icon, title, description, action, secondary, compact, className }: EmptyStateProps) {
   return (
-    <div
+    <Card
       className={cn(
-        "flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong/80 bg-surface/50 px-6 text-center",
-        compact ? "py-10" : "py-16",
+        "items-center justify-center gap-0 border-dashed bg-card/50 px-6 text-center shadow-none",
+        compact ? "py-10" : "py-14",
         className,
       )}
     >
-      <span className="mb-4 inline-flex size-12 items-center justify-center rounded-2xl border border-border bg-surface text-text-2 shadow-sm">
+      <span className="mb-4 inline-flex size-11 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground">
         <Icon className="size-5" aria-hidden="true" />
       </span>
-      <h2 className="font-display text-lg font-semibold text-text">{title}</h2>
-      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-text-2">{description}</p>
+      <h2 className="font-display text-lg font-semibold text-foreground">{title}</h2>
+      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted-foreground">{description}</p>
       {action || secondary ? (
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           {action}
           {secondary}
         </div>
       ) : null}
-    </div>
+    </Card>
   );
 }

@@ -13,6 +13,7 @@ import {
 import { IdeaDialog } from "../../components/project/IdeaDialog";
 import { Badge, type BadgeProps } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
 import { EmptyState } from "../../components/ui/empty-state";
 import { Segmented } from "../../components/ui/segmented";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
@@ -191,10 +192,10 @@ export function IdeasTab() {
               ? ws.cards.find((card) => card.id === idea.promoted_card_id)
               : undefined;
             return (
-              <article
+              <Card
                 key={idea.id}
                 className={cn(
-                  "group relative flex flex-col rounded-2xl border border-border bg-surface p-4 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.3)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent",
+                  "group relative flex flex-col gap-0 px-4 py-4 transition-colors hover:border-input has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40",
                   idea.status === "dropped" && "opacity-75",
                 )}
               >
@@ -208,27 +209,27 @@ export function IdeasTab() {
 
                 <h3
                   className={cn(
-                    "mt-2.5 font-display text-[17px] font-semibold leading-snug tracking-[-0.015em] text-text",
-                    idea.status === "dropped" && "line-through decoration-text-3/70",
+                    "mt-2.5 font-display text-[17px] font-semibold leading-snug tracking-[-0.015em] text-foreground",
+                    idea.status === "dropped" && "line-through decoration-muted-foreground/70",
                   )}
                 >
                   <button
                     type="button"
                     onClick={() => setIdeaParam(idea.id)}
-                    className="rounded-sm text-left outline-none after:absolute after:inset-0 after:rounded-2xl"
+                    className="rounded-sm text-left outline-none after:absolute after:inset-0 after:rounded-xl"
                   >
                     {idea.title}
                   </button>
                 </h3>
 
                 {preview ? (
-                  <p className="mt-1.5 line-clamp-3 text-[13px] leading-relaxed text-text-2">{preview}</p>
+                  <p className="mt-1.5 line-clamp-3 text-[13px] leading-relaxed text-foreground/75">{preview}</p>
                 ) : (
-                  <p className="mt-1.5 text-[13px] italic leading-relaxed text-text-3">No notes yet.</p>
+                  <p className="mt-1.5 text-[13px] italic leading-relaxed text-muted-foreground">No notes yet.</p>
                 )}
 
                 <div className="mt-4 flex flex-1 items-end justify-between gap-2">
-                  <span className="text-xs text-text-3">Updated {formatRelative(idea.updated_at)}</span>
+                  <span className="text-xs text-muted-foreground">Updated {formatRelative(idea.updated_at)}</span>
                   <div className="relative z-10 flex items-center gap-1.5">
                     {idea.promoted_card_id && linkedCard ? (
                       <SimpleTooltip label="Open the board card" side="top">
@@ -258,7 +259,7 @@ export function IdeasTab() {
                     ) : null}
                   </div>
                 </div>
-              </article>
+              </Card>
             );
           })}
         </div>

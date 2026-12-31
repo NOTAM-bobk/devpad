@@ -206,7 +206,7 @@ export function Board({ workspace, onOpenCard, onRenameColumn, onDeleteColumn, o
 
   return (
     <div>
-      <p className="mb-3 hidden text-xs text-text-3 sm:block">
+      <p className="mb-3 hidden text-xs text-muted-foreground sm:block">
         Drag the grip handle to reorder cards or move them between columns. Arrow keys work too.
       </p>
 
@@ -252,7 +252,7 @@ export function Board({ workspace, onOpenCard, onRenameColumn, onDeleteColumn, o
           <button
             type="button"
             onClick={onAddColumn}
-            className="flex h-11 w-[260px] shrink-0 items-center justify-center gap-2 self-start rounded-2xl border border-dashed border-border-strong/80 text-[13px] font-medium text-text-2 transition-colors hover:border-accent hover:bg-accent-soft/40 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:w-[280px]"
+            className="flex h-11 w-[260px] shrink-0 items-center justify-center gap-2 self-start rounded-xl border border-dashed border-input/80 text-[13px] font-medium text-foreground/75 transition-colors hover:border-ring hover:bg-brand-soft/40 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:w-[280px]"
           >
             <Plus className="size-4" aria-hidden="true" />
             Add column
@@ -273,7 +273,7 @@ export function Board({ workspace, onOpenCard, onRenameColumn, onDeleteColumn, o
       </DndContext>
 
       {cardCount === 0 ? (
-        <p className="mt-2 text-xs text-text-3">
+        <p className="mt-2 text-xs text-muted-foreground">
           The board is empty. Use “Add a card” inside any column, or promote an idea from the Ideas tab.
         </p>
       ) : null}
@@ -315,7 +315,7 @@ function BoardColumnView({
   return (
     <section
       aria-label={`${column.name} column`}
-      className="flex w-[264px] shrink-0 snap-start flex-col rounded-2xl border border-border bg-surface-2/50 sm:w-[288px]"
+      className="flex w-[264px] shrink-0 snap-start flex-col rounded-xl border border-border bg-muted/50 sm:w-[288px]"
     >
       <header className="flex items-center justify-between gap-1.5 px-3 pb-2 pt-3">
         <div className="flex min-w-0 items-center gap-1.5">
@@ -324,8 +324,8 @@ function BoardColumnView({
               <Check className="size-2.5" strokeWidth={3} aria-hidden="true" />
             </span>
           ) : null}
-          <h3 className="truncate text-[13px] font-semibold text-text">{column.name}</h3>
-          <span className="shrink-0 rounded-full bg-surface px-1.5 py-0.5 font-mono text-[10px] leading-4 text-text-3">
+          <h3 className="truncate text-[13px] font-semibold text-foreground">{column.name}</h3>
+          <span className="shrink-0 rounded-full bg-card px-1.5 py-0.5 font-mono text-[10px] leading-4 text-muted-foreground">
             {cards.length}
           </span>
         </div>
@@ -380,7 +380,7 @@ function BoardColumnView({
         ref={setNodeRef}
         className={cn(
           "flex min-h-[96px] flex-1 flex-col gap-2 rounded-b-xl px-2.5 pb-2 transition-colors",
-          isOver && "bg-accent-soft/50",
+          isOver && "bg-brand-soft/50",
         )}
       >
         <SortableContext items={cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
@@ -394,7 +394,7 @@ function BoardColumnView({
           ))}
         </SortableContext>
         {cards.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-border-strong/60 px-3 py-6 text-center text-xs text-text-3">
+          <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-input/60 px-3 py-6 text-center text-xs text-muted-foreground">
             Drop cards here
           </div>
         ) : null}
@@ -407,7 +407,7 @@ function BoardColumnView({
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] text-text-3 transition-colors hover:bg-surface hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             Add a card
@@ -441,7 +441,7 @@ function SortableCard({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "group relative rounded-xl border border-border bg-surface shadow-sm transition-[border-color,box-shadow,opacity] hover:border-border-strong hover:shadow-md",
+        "group relative rounded-lg border border-border bg-card shadow-xs transition-colors hover:border-input",
         isDragging && "z-10 opacity-40",
       )}
     >
@@ -455,7 +455,7 @@ function SortableCard({
             {...attributes}
             {...listeners}
             aria-label={`Drag ${card.title}`}
-            className="inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-text-3 opacity-100 transition-opacity hover:bg-surface-2 hover:text-text focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent active:cursor-grabbing sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+            className="inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground opacity-100 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
           >
             <GripVertical className="size-3.5" aria-hidden="true" />
           </button>
@@ -484,7 +484,7 @@ function CardBody({
       className={cn(
         "flex items-start gap-1.5",
         overlay
-          ? "w-[264px] rotate-2 cursor-grabbing rounded-xl border border-border-strong bg-surface p-2.5 shadow-xl shadow-black/25 sm:w-[272px]"
+          ? "w-[264px] rotate-2 cursor-grabbing rounded-xl border border-input bg-card p-2.5 shadow-xl shadow-black/25 sm:w-[272px]"
           : "p-2.5",
       )}
     >
@@ -493,12 +493,12 @@ function CardBody({
           type="button"
           onClick={onOpen}
           disabled={overlay}
-          className="block w-full rounded-sm text-left text-[13.5px] font-medium leading-snug text-text transition-colors hover:text-accent-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="block w-full rounded-sm text-left text-[13.5px] font-medium leading-snug text-foreground transition-colors hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {card.title}
         </button>
         {preview ? (
-          <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-text-2">{preview}</p>
+          <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-foreground/75">{preview}</p>
         ) : null}
         {milestoneName || card.tags.length > 0 ? (
           <div className="mt-2 flex flex-wrap items-center gap-1">
@@ -511,13 +511,13 @@ function CardBody({
             {card.tags.slice(0, 2).map((tag) => (
               <span
                 key={tag}
-                className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[10.5px] font-medium leading-4 text-text-2"
+                className="rounded-md bg-muted px-1.5 py-0.5 text-[10.5px] font-medium leading-4 text-foreground/75"
               >
                 #{tag}
               </span>
             ))}
             {card.tags.length > 2 ? (
-              <span className="text-[10px] text-text-3">+{card.tags.length - 2}</span>
+              <span className="text-[10px] text-muted-foreground">+{card.tags.length - 2}</span>
             ) : null}
           </div>
         ) : null}
@@ -569,7 +569,7 @@ function AddCardForm({
   };
 
   return (
-    <form onSubmit={onSubmit} className="rounded-xl border border-border bg-surface p-2 shadow-sm">
+    <form onSubmit={onSubmit} className="rounded-xl border border-border bg-card p-2 shadow-sm">
       <textarea
         autoFocus
         rows={2}
@@ -579,10 +579,10 @@ function AddCardForm({
         placeholder="Card title"
         aria-label="New card title"
         maxLength={160}
-        className="w-full resize-none bg-transparent px-0.5 text-[13.5px] leading-snug text-text outline-none placeholder:text-text-3"
+        className="w-full resize-none bg-transparent px-0.5 text-[13.5px] leading-snug text-foreground outline-none placeholder:text-muted-foreground"
       />
       <div className="mt-1.5 flex items-center justify-between gap-1.5">
-        <span className="hidden pl-0.5 text-[10.5px] text-text-3 sm:block">Enter adds · Esc closes</span>
+        <span className="hidden pl-0.5 text-[10.5px] text-muted-foreground sm:block">Enter adds · Esc closes</span>
         <div className="ml-auto flex items-center gap-1.5">
           <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onClose}>
             Cancel

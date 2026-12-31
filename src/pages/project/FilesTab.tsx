@@ -20,8 +20,9 @@ import { toast } from "sonner";
 import { MAX_UPLOAD_BYTES, type Resource } from "../../../shared/types";
 import { NameDialog } from "../../components/project/NameDialog";
 import { ResourcePreviewDialog } from "../../components/project/ResourcePreviewDialog";
-import { Spinner } from "../../components/ui/badge";
+import { Spinner } from "../../components/ui/spinner";
 import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import {
@@ -32,7 +33,8 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { EmptyState } from "../../components/ui/empty-state";
-import { Field, Input } from "../../components/ui/input";
+import { Field } from "../../components/ui/field";
+import { Input } from "../../components/ui/input";
 import { useResourceBlobUrl } from "../../hooks/use-resource-blob";
 import { downloadResourceFile } from "../../lib/offline/files";
 import { useAddLink, useDeleteResource, useUpdateResource, useUploadResource } from "../../lib/workspace-mutations";
@@ -58,9 +60,9 @@ interface KindMeta {
 function kindMeta(resource: Resource): KindMeta {
   if (resource.kind === "link") return { label: "Link", icon: Link2, tone: "bg-info-soft text-info" };
   if (isImageMime(resource.mime_type)) return { label: "Image", icon: ImageIcon, tone: "bg-violet-soft text-violet" };
-  if (resource.mime_type === "application/pdf") return { label: "PDF", icon: FileText, tone: "bg-danger-soft text-danger" };
+  if (resource.mime_type === "application/pdf") return { label: "PDF", icon: FileText, tone: "bg-destructive/10 text-destructive" };
   const ext = fileExtension(resource.title);
-  return { label: ext ? ext.toUpperCase() : "Text", icon: FileCode2, tone: "bg-accent-soft text-accent-strong" };
+  return { label: ext ? ext.toUpperCase() : "Text", icon: FileCode2, tone: "bg-brand-soft text-brand-strong" };
 }
 
 export function FilesTab() {
@@ -155,23 +157,23 @@ export function FilesTab() {
       className="relative"
     >
       {dragOver ? (
-        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-bg/70 p-6 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-accent bg-surface px-10 py-8 text-center shadow-2xl">
-            <UploadCloud className="size-8 text-accent-strong" aria-hidden="true" />
-            <p className="font-display text-lg font-semibold text-text">Drop files to upload</p>
-            <p className="text-xs text-text-3">Images, PDFs, text, and code up to {MAX_MB} MB each</p>
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/70 p-6 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-primary bg-card px-10 py-8 text-center shadow-lg">
+            <UploadCloud className="size-8 text-brand-strong" aria-hidden="true" />
+            <p className="font-display text-lg font-semibold text-foreground">Drop files to upload</p>
+            <p className="text-xs text-muted-foreground">Images, PDFs, text, and code up to {MAX_MB} MB each</p>
           </div>
         </div>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-text-2">
+        <p className="text-[13px] text-foreground/75">
           {resources.length === 0 ? (
             "Nothing saved yet"
           ) : (
             <>
-              <span className="font-medium text-text">{fileCount}</span> {fileCount === 1 ? "file" : "files"} ·{" "}
-              <span className="font-medium text-text">{linkCount}</span> {linkCount === 1 ? "link" : "links"}
+              <span className="font-medium text-foreground">{fileCount}</span> {fileCount === 1 ? "file" : "files"} ·{" "}
+              <span className="font-medium text-foreground">{linkCount}</span> {linkCount === 1 ? "link" : "links"}
             </>
           )}
         </p>
@@ -204,7 +206,7 @@ export function FilesTab() {
           {uploading.map((name, index) => (
             <span
               key={`${name}-${index}`}
-              className="inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-text-2"
+              className="inline-flex max-w-full items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1 text-xs text-foreground/75"
             >
               <Spinner className="size-3 shrink-0" />
               <span className="truncate">Uploading {name}…</span>
@@ -241,12 +243,12 @@ export function FilesTab() {
               const Icon = meta.icon;
               const isImage = resource.kind === "file" && isImageMime(resource.mime_type);
               return (
-                <article
+                <Card
                   key={resource.id}
-                  className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-surface transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.3)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
+                  className="group relative flex flex-col gap-0 overflow-hidden py-0 transition-colors hover:border-input has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40"
                 >
                   {isImage ? (
-                    <div className="h-36 overflow-hidden border-b border-border bg-surface-2/60">
+                    <div className="h-36 overflow-hidden border-b border-border bg-muted/60">
                       <ResourceThumb resourceId={resource.id} title={resource.title} />
                     </div>
                   ) : null}
@@ -264,13 +266,13 @@ export function FilesTab() {
                           <Icon className="size-4" />
                         </span>
                         <div className="min-w-0">
-                          <h3 className="break-words text-sm font-medium leading-snug text-text">
+                          <h3 className="break-words text-sm font-medium leading-snug text-foreground">
                             {resource.kind === "link" ? (
                               <a
                                 href={resource.url_or_path}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="rounded-sm outline-none transition-colors hover:text-accent-strong after:absolute after:inset-0 after:rounded-2xl"
+                                className="rounded-sm outline-none transition-colors hover:text-brand-strong after:absolute after:inset-0 after:rounded-xl"
                               >
                                 {resource.title}
                               </a>
@@ -278,13 +280,13 @@ export function FilesTab() {
                               <button
                                 type="button"
                                 onClick={() => setPreview(resource)}
-                                className="rounded-sm text-left outline-none transition-colors hover:text-accent-strong"
+                                className="rounded-sm text-left outline-none transition-colors hover:text-brand-strong"
                               >
                                 {resource.title}
                               </button>
                             )}
                           </h3>
-                          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-text-3">
+                          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
                             <span>{meta.label}</span>
                             {resource.kind === "file" ? (
                               <>
@@ -296,7 +298,7 @@ export function FilesTab() {
                             <span>{formatRelative(resource.created_at)}</span>
                           </p>
                           {resource.kind === "link" ? (
-                            <p className="mt-1 truncate text-xs text-text-3">{hostnameOf(resource.url_or_path)}</p>
+                            <p className="mt-1 truncate text-xs text-muted-foreground">{hostnameOf(resource.url_or_path)}</p>
                           ) : null}
                         </div>
                       </div>
@@ -355,11 +357,11 @@ export function FilesTab() {
                       </DropdownMenu>
                     </div>
                   </div>
-                </article>
+                </Card>
               );
             })}
           </div>
-          <p className="mt-4 text-center text-xs text-text-3">
+          <p className="mt-4 text-center text-xs text-muted-foreground">
             Drag files anywhere on this page to upload. Images, PDFs, text, and code up to {MAX_MB} MB each.
           </p>
         </>
@@ -425,12 +427,12 @@ function ResourceThumb({ resourceId, title }: { resourceId: string; title: strin
       <img
         src={url}
         alt={title}
-        className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+        className="size-full object-cover"
       />
     );
   }
   return (
-    <div className="flex size-full items-center justify-center text-text-3">
+    <div className="flex size-full items-center justify-center text-muted-foreground">
       {loading ? <Spinner /> : <ImageIcon className="size-5" aria-hidden="true" />}
       <span className="sr-only">{error ? "Preview unavailable" : "Loading preview"}</span>
     </div>
@@ -516,7 +518,7 @@ function LinkDialog({
               maxLength={2000}
             />
             {error ? (
-              <p className="text-xs text-danger" role="alert">
+              <p className="text-xs text-destructive" role="alert">
                 {error}
               </p>
             ) : null}

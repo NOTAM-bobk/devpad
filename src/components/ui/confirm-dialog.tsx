@@ -1,6 +1,14 @@
 import { useState, type ReactNode } from "react";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "./alert-dialog";
 import { Button } from "./button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./dialog";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -38,25 +46,27 @@ export function ConfirmDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (!pending ? onOpenChange(next) : undefined)}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={pending}>
-            {cancelLabel}
-          </Button>
+    <AlertDialog open={open} onOpenChange={(next) => (!pending ? onOpenChange(next) : undefined)}>
+      <AlertDialogContent className="max-w-[calc(100%-2rem)] sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel asChild>
+            <Button variant="ghost" disabled={pending} onClick={() => onOpenChange(false)}>
+              {cancelLabel}
+            </Button>
+          </AlertDialogCancel>
           <Button
-            variant={tone === "danger" ? "dangerSolid" : "primary"}
+            variant={tone === "danger" ? "destructive" : "default"}
             onClick={() => void handleConfirm()}
             disabled={pending}
           >
             {pending ? "Working…" : confirmLabel}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

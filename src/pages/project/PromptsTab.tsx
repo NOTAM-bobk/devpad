@@ -6,9 +6,12 @@ import type { Prompt } from "../../../shared/types";
 import { PromptViewer } from "../../components/project/PromptViewer";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Card } from "../../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { EmptyState } from "../../components/ui/empty-state";
-import { Field, Input, Textarea } from "../../components/ui/input";
+import { Field } from "../../components/ui/field";
+import { Input } from "../../components/ui/input";
+import { Textarea } from "../../components/ui/textarea";
 import { TagInput } from "../../components/ui/tag-input";
 import { useCreatePrompt } from "../../lib/mutations";
 import {
@@ -95,7 +98,7 @@ export function PromptsTab() {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
           <div className="relative w-full sm:w-60">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-text-3" aria-hidden="true" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -111,10 +114,10 @@ export function PromptsTab() {
                 aria-pressed={activeTag === "all"}
                 onClick={() => setActiveTag("all")}
                 className={cn(
-                  "inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  "inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                   activeTag === "all"
-                    ? "border-transparent bg-text text-bg"
-                    : "border-border bg-surface text-text-2 hover:border-border-strong hover:text-text",
+                    ? "border-transparent bg-foreground text-background"
+                    : "border-border bg-card text-foreground/75 hover:border-input hover:text-foreground",
                 )}
               >
                 All
@@ -128,10 +131,10 @@ export function PromptsTab() {
                     aria-pressed={active}
                     onClick={() => setActiveTag(active ? "all" : tag)}
                     className={cn(
-                      "inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                      "inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                       active
-                        ? "border-accent/70 bg-accent-soft text-accent-strong"
-                        : "border-border bg-surface text-text-2 hover:border-border-strong hover:text-text",
+                        ? "border-primary/70 bg-brand-soft text-brand-strong"
+                        : "border-border bg-card text-foreground/75 hover:border-input hover:text-foreground",
                     )}
                   >
                     #{tag}
@@ -189,16 +192,16 @@ export function PromptsTab() {
             const prompt = family.latest;
             const variables = extractVariables(prompt.body);
             return (
-              <article
+              <Card
                 key={family.rootId}
-                className="group relative flex flex-col rounded-2xl border border-border bg-surface p-4 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[0_12px_30px_-18px_rgba(0,0,0,0.3)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
+                className="group relative flex flex-col gap-0 px-4 py-4 transition-colors hover:border-input has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="min-w-0 font-display text-[17px] font-semibold leading-snug tracking-[-0.015em] text-text">
+                  <h3 className="min-w-0 font-display text-[17px] font-semibold leading-snug tracking-[-0.015em] text-foreground">
                     <button
                       type="button"
                       onClick={() => setPromptParam(prompt.id)}
-                      className="rounded-sm text-left outline-none after:absolute after:inset-0 after:rounded-2xl"
+                      className="rounded-sm text-left outline-none after:absolute after:inset-0 after:rounded-xl"
                     >
                       {prompt.title}
                     </button>
@@ -221,29 +224,29 @@ export function PromptsTab() {
                     <Badge key={tag}>#{tag}</Badge>
                   ))}
                   {prompt.tags.length > 3 ? (
-                    <span className="text-[11px] text-text-3">+{prompt.tags.length - 3}</span>
+                    <span className="text-[11px] text-muted-foreground">+{prompt.tags.length - 3}</span>
                   ) : null}
                 </div>
 
-                <pre className="mt-3 max-h-[7.25rem] overflow-hidden whitespace-pre-wrap break-words rounded-xl border border-border/70 bg-surface-2/50 p-3 font-mono text-xs leading-relaxed text-text-2">
+                <pre className="mt-3 max-h-[7.25rem] overflow-hidden whitespace-pre-wrap break-words rounded-xl border border-border/70 bg-muted/50 p-3 font-mono text-xs leading-relaxed text-foreground/75">
                   {prompt.body.trim() ? prompt.body : "Empty prompt. Open it to start writing."}
                 </pre>
 
                 <div className="mt-3 flex flex-1 items-end justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     {variables.length > 0 ? (
-                      <span className="inline-flex items-center gap-1 text-accent-strong">
+                      <span className="inline-flex items-center gap-1 text-brand-strong">
                         <Braces className="size-3" aria-hidden="true" />
                         {variables.length} {variables.length === 1 ? "variable" : "variables"}
                       </span>
                     ) : null}
                     <span>Updated {formatRelative(prompt.updated_at)}</span>
                   </div>
-                  <span className="text-xs font-medium text-text-3 transition-colors group-hover:text-accent-strong">
+                  <span className="text-xs font-medium text-muted-foreground transition-colors group-hover:text-brand-strong">
                     Open
                   </span>
                 </div>
-              </article>
+              </Card>
             );
           })}
         </div>
@@ -318,7 +321,7 @@ function PromptCreateDialog({
           <DialogTitle>New prompt</DialogTitle>
           <DialogDescription>
             Save a prompt you want to reuse. Wrap changeable parts in double braces, like{" "}
-            <code className="rounded bg-surface-2 px-1 font-mono text-[12px]">{"{{goal}}"}</code>.
+            <code className="rounded bg-muted px-1 font-mono text-[12px]">{"{{goal}}"}</code>.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={(event) => void handleSubmit(event)} className="mt-5 space-y-4">
@@ -336,7 +339,7 @@ function PromptCreateDialog({
                 maxLength={140}
               />
               {error ? (
-                <p className="text-xs text-danger" role="alert">
+                <p className="text-xs text-destructive" role="alert">
                   {error}
                 </p>
               ) : null}
@@ -376,14 +379,14 @@ function PromptCreateDialog({
 
           {variables.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 text-xs text-text-3">
+              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                 <Braces className="size-3" aria-hidden="true" />
                 Variables
               </span>
               {variables.map((name) => (
                 <code
                   key={name}
-                  className="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-accent-strong"
+                  className="rounded-md bg-brand-soft px-1.5 py-0.5 font-mono text-[11px] font-medium text-brand-strong"
                 >
                   {`{{${name}}}`}
                 </code>

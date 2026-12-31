@@ -15,8 +15,10 @@ import { toast } from "sonner";
 import { HINT_LABELS, type InboxItem } from "../../shared/types";
 import { InboxComposer } from "../components/InboxComposer";
 import { InboxEditDialog } from "../components/InboxEditDialog";
-import { Badge, Skeleton } from "../components/ui/badge";
+import { Badge } from "../components/ui/badge";
+import { Skeleton } from "../components/ui/skeleton";
 import { Button } from "../components/ui/button";
+import { Card } from "../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { EmptyState } from "../components/ui/empty-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
@@ -84,10 +86,10 @@ export function GlobalInboxPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="font-display text-[32px] font-semibold leading-tight tracking-[-0.03em] text-text sm:text-[36px]">
+      <h1 className="font-display text-[32px] font-semibold leading-tight tracking-[-0.03em] text-foreground sm:text-[36px]">
         Inbox
       </h1>
-      <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-text-2">
+      <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-foreground/75">
         A landing strip for raw thoughts. Capture first, then send each one to a project when you are ready.
       </p>
 
@@ -98,7 +100,7 @@ export function GlobalInboxPage() {
       {isLoading ? (
         <div className="mt-6 space-y-3">
           {Array.from({ length: 3 }).map((_, index) => (
-            <Skeleton key={index} className="h-28 rounded-2xl" />
+            <Skeleton key={index} className="h-28 rounded-xl" />
           ))}
         </div>
       ) : isError ? (
@@ -126,20 +128,18 @@ export function GlobalInboxPage() {
       ) : (
         <section className="mt-7" aria-label="Unsorted captures">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[13px] font-medium text-text-2">Unsorted</h2>
-            <span className="font-mono text-xs text-text-3">{list.length}</span>
+            <h2 className="text-[13px] font-medium text-foreground/75">Unsorted</h2>
+            <span className="font-mono text-xs text-muted-foreground">{list.length}</span>
           </div>
           <ul className="space-y-3">
             {list.map((item) => (
-              <li
-                key={item.id}
-                className="rounded-2xl border border-border bg-surface p-4 transition-colors hover:border-border-strong"
-              >
-                <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-text">{item.content}</p>
+              <li key={item.id}>
+                <Card className="gap-0 px-4 py-4 shadow-none transition-colors hover:border-input">
+                <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground">{item.content}</p>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
                   <div className="flex items-center gap-2">
                     <Badge variant="outline">{HINT_LABELS[item.item_type_hint]}</Badge>
-                    <span className="text-xs text-text-3">{formatRelative(item.created_at)}</span>
+                    <span className="text-xs text-muted-foreground">{formatRelative(item.created_at)}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1">
                     <Button variant="subtle" size="sm" onClick={() => setConverting(item)}>
@@ -156,7 +156,7 @@ export function GlobalInboxPage() {
                         variant="ghost"
                         size="iconSm"
                         aria-label="Delete note"
-                        className="hover:text-danger"
+                        className="hover:text-destructive"
                         onClick={() => deleteItem.mutate(item.id)}
                       >
                         <Trash2 aria-hidden="true" />
@@ -164,6 +164,7 @@ export function GlobalInboxPage() {
                     </SimpleTooltip>
                   </div>
                 </div>
+                </Card>
               </li>
             ))}
           </ul>
@@ -253,14 +254,14 @@ function ConvertGlobalDialog({
         </DialogHeader>
 
         {item ? (
-          <blockquote className="mt-4 line-clamp-3 rounded-xl border border-border bg-surface-2/60 px-3.5 py-2.5 text-sm leading-relaxed text-text-2">
+          <blockquote className="mt-4 line-clamp-3 rounded-lg border border-border bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed text-foreground/75">
             {item.content}
           </blockquote>
         ) : null}
 
         {candidates.length === 0 && projects.length === 0 ? (
-          <div className="mt-5 rounded-xl border border-dashed border-border-strong px-4 py-6 text-center">
-            <p className="text-sm text-text-2">Create a project first. Captures need a workspace to land in.</p>
+          <div className="mt-5 rounded-xl border border-dashed border-input px-4 py-6 text-center">
+            <p className="text-sm text-foreground/75">Create a project first. Captures need a workspace to land in.</p>
             <Button variant="primary" className="mt-3" onClick={onOpenProjectPicker}>
               New project
             </Button>
@@ -269,7 +270,7 @@ function ConvertGlobalDialog({
           <>
             <div className="mt-5 space-y-4">
               <div className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium text-text-2">Project</span>
+                <span className="text-[13px] font-medium text-foreground/75">Project</span>
                 <Select value={projectId} onValueChange={setProjectId}>
                   <SelectTrigger aria-label="Project">
                     <SelectValue placeholder="Choose a project" />
@@ -286,7 +287,7 @@ function ConvertGlobalDialog({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium text-text-2">Convert to</span>
+                <span className="text-[13px] font-medium text-foreground/75">Convert to</span>
                 <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Convert to">
                   {TYPE_OPTIONS.map((option) => {
                     const active = option.value === type;
@@ -299,19 +300,19 @@ function ConvertGlobalDialog({
                         aria-checked={active}
                         onClick={() => setType(option.value)}
                         className={cn(
-                          "flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                          "flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           active
-                            ? "border-accent bg-accent-soft"
-                            : "border-border bg-surface hover:border-border-strong hover:bg-surface-2/60",
+                            ? "border-primary bg-brand-soft"
+                            : "border-border bg-card hover:border-input hover:bg-muted/60",
                         )}
                       >
                         <Icon
-                          className={cn("mt-0.5 size-4 shrink-0", active ? "text-accent-strong" : "text-text-3")}
+                          className={cn("mt-0.5 size-4 shrink-0", active ? "text-brand-strong" : "text-muted-foreground")}
                           aria-hidden="true"
                         />
                         <span className="min-w-0">
-                          <span className="block text-sm font-medium text-text">{option.label}</span>
-                          <span className="mt-0.5 block text-xs leading-relaxed text-text-3">{option.description}</span>
+                          <span className="block text-sm font-medium text-foreground">{option.label}</span>
+                          <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{option.description}</span>
                         </span>
                       </button>
                     );

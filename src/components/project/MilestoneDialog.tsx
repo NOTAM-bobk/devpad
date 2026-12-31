@@ -6,7 +6,9 @@ import { useCreateMilestone, useDeleteMilestone, useUpdateMilestone } from "../.
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
-import { Field, Input, Textarea } from "../ui/input";
+import { Field } from "../ui/field";
+import { Input } from "../ui/input";
+import { Textarea } from "../ui/textarea";
 
 const dateInputClass = "[color-scheme:light] dark:[color-scheme:dark]";
 
@@ -106,7 +108,7 @@ export function MilestoneDialog({ open, onOpenChange, projectId, milestone, link
                 maxLength={80}
               />
               {error ? (
-                <p className="text-xs text-danger" role="alert">
+                <p className="text-xs text-destructive" role="alert">
                   {error}
                 </p>
               ) : null}
@@ -139,7 +141,7 @@ export function MilestoneDialog({ open, onOpenChange, projectId, milestone, link
               </Field>
             </div>
             {dateError ? (
-              <p className="text-xs text-danger" role="alert">
+              <p className="text-xs text-destructive" role="alert">
                 {dateError}
               </p>
             ) : null}
@@ -161,7 +163,7 @@ export function MilestoneDialog({ open, onOpenChange, projectId, milestone, link
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-danger hover:bg-danger-soft hover:text-danger"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                     onClick={() => setConfirmDelete(true)}
                     disabled={pending}
                   >

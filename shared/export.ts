@@ -49,7 +49,7 @@ function renderProjectHeader(ws: Workspace): string {
   const lines: string[] = [`# ${p.name}`, ""];
   if (p.summary) lines.push(p.summary, "");
   lines.push(`- **Status:** ${STATUS_LABELS[p.status]}`);
-  lines.push(`- **Progress:** ${p.progress}% (${p.counts.cards_done + p.counts.checklist_done} of ${p.counts.cards + p.counts.checklist_items} tasks done)`);
+  lines.push(`- **Tasks done:** ${p.counts.cards_done + p.counts.checklist_done} of ${p.counts.cards + p.counts.checklist_items}`);
   if (p.tech_stack.length > 0) lines.push(`- **Tech stack:** ${p.tech_stack.join(", ")}`);
   if (p.tags.length > 0) lines.push(`- **Tags:** ${p.tags.join(", ")}`);
   lines.push(`- **Created:** ${isoDay(p.created_at)}`);
@@ -175,8 +175,7 @@ function renderChecklists(ws: Workspace): string {
         { total: 0, done: 0 },
       );
     const stats = countAll(checklist.items);
-    const pct = stats.total === 0 ? 0 : Math.round((stats.done / stats.total) * 100);
-    lines.push(`## ${checklist.title} (${stats.done}/${stats.total} · ${pct}%)`, "");
+    lines.push(`## ${checklist.title} (${stats.done} of ${stats.total} tasks done)`, "");
     if (checklist.items.length === 0) lines.push("_No tasks yet._");
     else lines.push(...renderItems(checklist.items));
     lines.push("");

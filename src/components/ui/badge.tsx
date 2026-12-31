@@ -1,58 +1,47 @@
+import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ComponentPropsWithoutRef } from "react";
-import { cn } from "../../lib/utils";
+import { Slot } from "radix-ui";
+import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap [&_svg]:size-3 [&_svg]:shrink-0",
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border border-transparent px-1.5 py-0.5 text-[11px] leading-4 font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
-        neutral: "bg-surface-2 text-text-2",
-        accent: "bg-accent-soft text-accent-strong",
-        success: "bg-success-soft text-success",
-        info: "bg-info-soft text-info",
-        violet: "bg-violet-soft text-violet",
-        danger: "bg-danger-soft text-danger",
-        outline: "border border-border bg-transparent text-text-2",
+        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
+        accent: "bg-brand-soft text-brand-strong [a&]:hover:bg-brand-soft/80",
+        secondary: "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
+        neutral: "bg-muted text-muted-foreground [a&]:hover:bg-muted/80",
+        success: "bg-success-soft text-success [a&]:hover:bg-success-soft/80",
+        info: "bg-info-soft text-info [a&]:hover:bg-info-soft/80",
+        violet: "bg-violet-soft text-violet [a&]:hover:bg-violet-soft/80",
+        destructive: "bg-destructive/10 text-destructive [a&]:hover:bg-destructive/15",
+        danger: "bg-destructive/10 text-destructive [a&]:hover:bg-destructive/15",
+        outline: "border-border text-muted-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        link: "text-brand-strong underline-offset-4 [a&]:hover:underline",
       },
     },
-    defaultVariants: { variant: "neutral" },
+    defaultVariants: {
+      variant: "default",
+    },
   },
 );
 
-export interface BadgeProps extends ComponentPropsWithoutRef<"span">, VariantProps<typeof badgeVariants> {}
+type BadgeProps = React.ComponentProps<"span"> &
+  VariantProps<typeof badgeVariants> & { asChild?: boolean };
 
-export function Badge({ className, variant, ...props }: BadgeProps) {
-  return <span className={cn(badgeVariants({ variant }), className)} {...props} />;
-}
+function Badge({ className, variant = "default", asChild = false, ...props }: BadgeProps) {
+  const Comp = asChild ? Slot.Root : "span";
 
-export function Kbd({ className, children, ...props }: ComponentPropsWithoutRef<"kbd">) {
   return (
-    <kbd
-      className={cn(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-border bg-surface px-1.5 font-mono text-[10px] font-medium text-text-3",
-        className,
-      )}
+    <Comp
+      data-slot="badge"
+      data-variant={variant}
+      className={cn(badgeVariants({ variant }), className)}
       {...props}
-    >
-      {children}
-    </kbd>
-  );
-}
-
-export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn("dp-skeleton", className)} />;
-}
-
-export function Spinner({ className }: { className?: string }) {
-  return (
-    <span
-      role="status"
-      aria-label="Loading"
-      className={cn(
-        "inline-block size-4 animate-spin rounded-full border-2 border-current border-t-transparent opacity-70",
-        className,
-      )}
     />
   );
 }
+
+export { Badge, badgeVariants, type BadgeProps };

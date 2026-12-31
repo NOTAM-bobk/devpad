@@ -53,10 +53,10 @@ export function OfflineBanner() {
       className={cn(
         "mb-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border px-3 py-2 text-xs",
         !status.online
-          ? "border-border-strong bg-surface-2/80 text-text-2"
+          ? "border-input bg-muted/80 text-foreground/75"
           : issueCount > 0 && status.pending === 0
-            ? "border-danger/40 bg-danger-soft text-danger"
-            : "border-accent/40 bg-accent-soft text-accent-strong",
+            ? "border-destructive/40 bg-destructive/10 text-destructive"
+            : "border-primary/40 bg-brand-soft text-brand-strong",
       )}
     >
       {!status.online ? (
@@ -75,7 +75,7 @@ export function OfflineBanner() {
           onClick={() => {
             window.dispatchEvent(new Event("devpad:sync-now"));
           }}
-          className="rounded-md px-1.5 py-0.5 text-xs font-medium underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="rounded-md px-1.5 py-0.5 text-xs font-medium underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Sync now
         </button>
@@ -107,14 +107,14 @@ export function OfflineStatusControl({ variant }: { variant: "sidebar" | "mobile
           type="button"
           onClick={() => setOpen(true)}
           aria-label={`Sync and account: ${label}`}
-          className="relative inline-flex size-9 items-center justify-center rounded-lg text-text-2 transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="relative inline-flex size-9 items-center justify-center rounded-lg text-foreground/75 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Icon
-            className={cn("size-[18px]", status.syncing && "animate-spin", !status.online && "text-accent-strong")}
+            className={cn("size-[18px]", status.syncing && "animate-spin", !status.online && "text-brand-strong")}
             aria-hidden="true"
           />
           {status.pending > 0 ? (
-            <span className="absolute right-0 top-0.5 min-w-3 bg-bg px-0.5 text-center font-mono text-[9px] font-medium leading-4 tabular-nums text-accent-strong">
+            <span className="absolute right-0 top-0.5 min-w-3 bg-background px-0.5 text-center font-mono text-[9px] font-medium leading-4 tabular-nums text-brand-strong">
               {status.pending > 9 ? "9+" : status.pending}
             </span>
           ) : null}
@@ -129,15 +129,15 @@ export function OfflineStatusControl({ variant }: { variant: "sidebar" | "mobile
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[11.5px] font-medium text-text-2 transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[11.5px] font-medium text-foreground/75 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon
-          className={cn("size-3.5 shrink-0 text-text-3", status.syncing && "animate-spin", !status.online && "text-accent-strong")}
+          className={cn("size-3.5 shrink-0 text-muted-foreground", status.syncing && "animate-spin", !status.online && "text-brand-strong")}
           aria-hidden="true"
         />
         <span className="min-w-0 flex-1 truncate">{label}</span>
         {status.pending > 0 ? (
-          <span className="shrink-0 font-mono text-[11px] font-medium tabular-nums text-accent-strong">
+          <span className="shrink-0 font-mono text-[11px] font-medium tabular-nums text-brand-strong">
             {status.pending > 9 ? "9+" : status.pending}
           </span>
         ) : null}
@@ -155,7 +155,7 @@ export function InstallAppButton() {
     <button
       type="button"
       onClick={() => void runInstall()}
-      className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2 text-xs font-medium text-text-2 transition-colors hover:border-border-strong hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-muted px-2 text-xs font-medium text-foreground/75 transition-colors hover:border-input hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Download className="size-3.5" aria-hidden="true" />
       Install app
@@ -200,23 +200,23 @@ function OfflineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 
         <div className="mt-4 space-y-3">
           <AccountRow />
-          <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 rounded-xl border border-border bg-surface-2/50 px-3.5 py-3 text-[13px]">
-            <dt className="text-text-3">Connection</dt>
-            <dd className="inline-flex items-center gap-1.5 font-medium text-text">
+          <dl className="grid grid-cols-[120px_1fr] gap-x-3 gap-y-2 rounded-xl border border-border bg-muted/50 px-3.5 py-3 text-[13px]">
+            <dt className="text-muted-foreground">Connection</dt>
+            <dd className="inline-flex items-center gap-1.5 font-medium text-foreground">
               <span
-                className={cn("size-2 rounded-full", status.online ? "bg-success" : "bg-accent")}
+                className={cn("size-2 rounded-full", status.online ? "bg-success" : "bg-primary")}
                 aria-hidden="true"
               />
               {status.online ? "Online" : "Offline"}
             </dd>
-            <dt className="text-text-3">Changes</dt>
-            <dd className="text-text-2">{summary}</dd>
-            <dt className="text-text-3">Last synced</dt>
-            <dd className="text-text-2">
+            <dt className="text-muted-foreground">Changes</dt>
+            <dd className="text-foreground/75">{summary}</dd>
+            <dt className="text-muted-foreground">Last synced</dt>
+            <dd className="text-foreground/75">
               {status.lastSyncedAt ? formatRelative(status.lastSyncedAt) : "Not synced yet"}
             </dd>
-            <dt className="text-text-3">Saved offline</dt>
-            <dd className="text-text-2">
+            <dt className="text-muted-foreground">Saved offline</dt>
+            <dd className="text-foreground/75">
               {status.storedProjects === 0
                 ? "No projects saved yet"
                 : `${status.storedProjects} ${status.storedProjects === 1 ? "project" : "projects"} and cached files`}
@@ -224,7 +224,7 @@ function OfflineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           </dl>
 
           {status.issues.length > 0 ? (
-            <div className="rounded-xl border border-danger/40 bg-danger-soft px-3.5 py-3 text-xs text-danger" role="alert">
+            <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-3.5 py-3 text-xs text-destructive" role="alert">
               <p className="flex items-center gap-1.5 font-medium">
                 <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
                 Some changes were not saved to the cloud
@@ -239,7 +239,7 @@ function OfflineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
               <button
                 type="button"
                 onClick={() => void clearSyncIssues()}
-                className="mt-2 rounded-md font-medium underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="mt-2 rounded-md font-medium underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Dismiss
               </button>
@@ -247,17 +247,17 @@ function OfflineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           ) : null}
 
           {!pwa.installed && pwa.isIOS ? (
-            <div className="flex items-start gap-2.5 rounded-xl border border-border bg-surface-2/50 px-3.5 py-3 text-xs leading-relaxed text-text-2">
-              <Smartphone className="mt-0.5 size-4 shrink-0 text-text-3" aria-hidden="true" />
+            <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/50 px-3.5 py-3 text-xs leading-relaxed text-foreground/75">
+              <Smartphone className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <p>
-                To install on iPhone or iPad, open DevPad in Safari, tap <span className="font-medium text-text">Share</span>,
-                then choose <span className="font-medium text-text">Add to Home Screen</span>.
+                To install on iPhone or iPad, open DevPad in Safari, tap <span className="font-medium text-foreground">Share</span>,
+                then choose <span className="font-medium text-foreground">Add to Home Screen</span>.
               </p>
             </div>
           ) : null}
 
           {!status.hydrated ? (
-            <p className="text-xs text-text-3">Preparing the offline copy of your workspace…</p>
+            <p className="text-xs text-muted-foreground">Preparing the offline copy of your workspace…</p>
           ) : null}
         </div>
 

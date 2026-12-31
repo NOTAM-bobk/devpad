@@ -12,9 +12,11 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { colorHex, type SearchResult, type SearchResultType } from "../../shared/types";
-import { Badge, Skeleton } from "../components/ui/badge";
+import { Badge } from "../components/ui/badge";
+import { Skeleton } from "../components/ui/skeleton";
 import { Button } from "../components/ui/button";
 import { EmptyState } from "../components/ui/empty-state";
+import { Input } from "../components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { useDebouncedValue, useDocumentTitle } from "../hooks/use-debounced-value";
 import { useProjects, useSearch } from "../lib/queries";
@@ -43,7 +45,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
   while (index >= 0) {
     if (index > cursor) parts.push(text.slice(cursor, index));
     parts.push(
-      <mark key={key} className="rounded-sm bg-accent-soft px-0.5 text-text">
+      <mark key={key} className="rounded-sm bg-brand-soft px-0.5 text-foreground">
         {text.slice(index, index + needle.length)}
       </mark>,
     );
@@ -142,37 +144,37 @@ export function SearchPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <h1 className="font-display text-[32px] font-semibold leading-tight tracking-[-0.03em] text-text sm:text-[36px]">
+      <h1 className="font-display text-[32px] font-semibold leading-tight tracking-[-0.03em] text-foreground sm:text-[36px]">
         Search
       </h1>
-      <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-text-2">
+      <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-foreground/75">
         Look across prompts, ideas, board cards, checklist tasks, and inbox notes in every project.
       </p>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-text-3" aria-hidden="true" />
-          <input
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input
             autoFocus={!query}
             value={input}
             onChange={(event) => setInput(event.target.value)}
             placeholder="Search for a prompt, idea, task…"
             aria-label="Search query"
-            className="h-11 w-full rounded-xl border border-border bg-surface pl-11 pr-11 text-[15px] text-text shadow-sm transition-[border-color,box-shadow] placeholder:text-text-3 hover:border-border-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+            className="h-11 rounded-lg bg-card pr-11 pl-11 text-[15px] shadow-xs"
           />
           {input ? (
             <button
               type="button"
               onClick={clearInput}
               aria-label="Clear search"
-              className="absolute right-3 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-text-3 transition-colors hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="absolute right-3 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
           ) : null}
         </div>
         <Select value={scope} onValueChange={(value) => updateParam("project_id", value === "all" ? null : value)}>
-          <SelectTrigger aria-label="Project scope" className="h-11 w-full rounded-xl sm:w-[210px]">
+          <SelectTrigger aria-label="Project scope" className="h-11 w-full rounded-lg bg-card sm:w-[210px]">
             <SelectValue placeholder="All projects" />
           </SelectTrigger>
           <SelectContent>
@@ -188,14 +190,14 @@ export function SearchPage() {
 
       {trimmedQuery && tags.length > 0 ? (
         <div className="mt-3.5 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by tag">
-          <span className="mr-1 text-xs text-text-3">Tag</span>
+          <span className="mr-1 text-xs text-muted-foreground">Tag</span>
           <button
             type="button"
             aria-pressed={!tag}
             onClick={() => updateParam("tag", null)}
             className={cn(
-              "inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-              !tag ? "border-transparent bg-text text-bg" : "border-border bg-surface text-text-2 hover:border-border-strong hover:text-text",
+              "inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+              !tag ? "border-transparent bg-foreground text-background" : "border-border bg-card text-foreground/75 hover:border-input hover:text-foreground",
             )}
           >
             Any
@@ -209,8 +211,8 @@ export function SearchPage() {
                 aria-pressed={active}
                 onClick={() => updateParam("tag", active ? null : item)}
                 className={cn(
-                  "inline-flex h-7 items-center rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                  active ? "border-accent/70 bg-accent-soft text-accent-strong" : "border-border bg-surface text-text-2 hover:border-border-strong hover:text-text",
+                  "inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                  active ? "border-primary/70 bg-brand-soft text-brand-strong" : "border-border bg-card text-foreground/75 hover:border-input hover:text-foreground",
                 )}
               >
                 #{item}
@@ -230,7 +232,7 @@ export function SearchPage() {
         ) : search.isLoading ? (
           <div className="space-y-3">
             {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton key={index} className="h-20 rounded-2xl" />
+              <Skeleton key={index} className="h-20 rounded-xl" />
             ))}
           </div>
         ) : search.isError ? (
@@ -259,7 +261,7 @@ export function SearchPage() {
           />
         ) : (
           <div className="space-y-7">
-            <p className="text-xs text-text-3" aria-live="polite">
+            <p className="text-xs text-muted-foreground" aria-live="polite">
               {results.length} {results.length === 1 ? "result" : "results"} for “{trimmedQuery}”
               {tag ? ` tagged #${tag}` : ""}
             </p>
@@ -269,32 +271,32 @@ export function SearchPage() {
               return (
                 <section key={group.type} aria-label={meta.label}>
                   <div className="mb-2.5 flex items-center justify-between">
-                    <h2 className="text-[13px] font-medium text-text-2">{meta.label}</h2>
-                    <span className="font-mono text-xs text-text-3">{group.items.length}</span>
+                    <h2 className="text-[13px] font-medium text-foreground/75">{meta.label}</h2>
+                    <span className="font-mono text-xs text-muted-foreground">{group.items.length}</span>
                   </div>
-                  <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+                  <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
                     {group.items.map((result) => (
                       <li key={`${result.type}-${result.id}`}>
                         <button
                           type="button"
                           onClick={() => navigate(resultPath(result))}
-                          className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-2/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                          className="flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                         >
-                          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-text-2">
+                          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-foreground/75">
                             <Icon className="size-4" aria-hidden="true" />
                           </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium text-text">
+                            <span className="block truncate text-sm font-medium text-foreground">
                               <Highlight text={result.title} query={trimmedQuery} />
                             </span>
                             {result.snippet ? (
-                              <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-text-2">
+                              <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-foreground/75">
                                 <Highlight text={result.snippet} query={trimmedQuery} />
                               </span>
                             ) : null}
                           </span>
                           <span className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
-                            <span className="inline-flex items-center gap-1.5 text-xs text-text-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs text-foreground/75">
                               <span
                                 className="size-2 rounded-full"
                                 style={{ background: colorHex(result.project_color) }}
@@ -304,7 +306,7 @@ export function SearchPage() {
                             </span>
                             <span className="flex items-center gap-1.5">
                               {result.meta ? <Badge variant="neutral">{result.meta}</Badge> : null}
-                              <span className="text-[11px] text-text-3">{formatRelative(result.updated_at)}</span>
+                              <span className="text-[11px] text-muted-foreground">{formatRelative(result.updated_at)}</span>
                             </span>
                           </span>
                         </button>
