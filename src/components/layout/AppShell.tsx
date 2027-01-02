@@ -1,17 +1,16 @@
-import { FolderKanban, Inbox, Keyboard, Monitor, Moon, PenLine, Search, Sun } from "lucide-react";
+import { FolderKanban, Inbox, Moon, Plus, Search, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, matchPath, NavLink, Outlet, useLocation } from "react-router-dom";
-import { useTheme, type ThemePreference } from "../../hooks/use-theme";
+import { useTheme } from "../../hooks/use-theme";
 import { useGlobalInbox } from "../../lib/queries";
 import { rememberProject } from "../../lib/recent";
 import { cn, MOD_KEY } from "../../lib/utils";
-import { SidebarAccount } from "../AccountControl";
+import { HeaderAccountMenu } from "../AccountControl";
 import { Wordmark } from "../Logo";
 import { InstallAppButton, OfflineBanner, OfflineStatusControl } from "../OfflineCenter";
 import { useQuickCapture } from "../QuickCapture";
 import { ShortcutsDialog } from "../ShortcutsDialog";
 import { Button } from "../ui/button";
-import { Kbd } from "../ui/kbd";
 import { Separator } from "../ui/separator";
 import { SimpleTooltip } from "../ui/tooltip";
 
@@ -21,18 +20,12 @@ const NAV_ITEMS = [
   { to: "/search", label: "Search", icon: Search, end: false },
 ] as const;
 
-const THEME_OPTIONS: Array<{ value: ThemePreference; label: string; icon: typeof Sun }> = [
-  { value: "light", label: "Light theme", icon: Sun },
-  { value: "dark", label: "Dark theme", icon: Moon },
-  { value: "system", label: "Match system", icon: Monitor },
-];
-
 const iconButtonClass =
-  "inline-flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
+  "inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
 
 export function AppShell() {
   const { openQuickCapture } = useQuickCapture();
-  const { preference, resolved, setPreference } = useTheme();
+  const { resolved, setPreference } = useTheme();
   const { data: globalInbox } = useGlobalInbox();
   const location = useLocation();
   const inboxCount = globalInbox?.length ?? 0;
@@ -66,129 +59,95 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh">
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[240px] flex-col border-r border-border bg-card lg:flex">
-        <div className="flex h-14 items-center px-5">
+      {/* Desktop header */}
+      <header className="sticky top-0 z-30 hidden bg-background/80 backdrop-blur-xl lg:block">
+        <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center gap-8 px-8">
           <Link
             to="/"
             aria-label="DevPad home"
-            className="inline-flex rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="inline-flex rounded-full focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
           >
-            <Wordmark />
+            <Wordmark markClassName="size-7" />
           </Link>
-        </div>
 
-        <div className="px-3 pt-2">
-          <Button
-            variant="outline"
-            onClick={() => openQuickCapture()}
-            className="h-9 w-full justify-start gap-2 px-3 text-[13px] font-medium text-muted-foreground shadow-none hover:text-foreground"
-          >
-            <PenLine className="text-brand-strong" aria-hidden="true" />
-            <span className="flex-1 text-left whitespace-nowrap">Quick capture</span>
-            <span className="flex shrink-0 items-center gap-0.5">
-              <Kbd className="h-[18px] min-w-[18px] px-1 text-[9.5px]">{MOD_KEY}</Kbd>
-              <Kbd className="h-[18px] min-w-[18px] px-1 text-[9.5px]">K</Kbd>
-            </span>
-          </Button>
-        </div>
+          <nav aria-label="Main" className="flex items-center gap-1">
+            {NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  cn(
+                    "inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                    isActive ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
+                  )
+                }
+              >
+                {item.label}
+                {item.to === "/inbox" && inboxCount > 0 ? (
+                  <span className="rounded-full bg-foreground px-1.5 font-mono text-[10px] leading-4 font-medium tabular-nums text-background">
+                    {inboxCount > 99 ? "99+" : inboxCount}
+                  </span>
+                ) : null}
+              </NavLink>
+            ))}
+          </nav>
 
-        <nav aria-label="Main" className="mt-6 flex flex-1 flex-col gap-0.5 px-3">
-          <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">Workspace</p>
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                cn(
-                  "group flex h-9 items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-                  isActive
-                    ? "bg-secondary text-foreground"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                )
-              }
+          <div className="ml-auto flex items-center gap-2">
+            <Link
+              to="/search"
+              className="flex h-9 w-60 items-center gap-2 rounded-xl bg-muted px-3.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
             >
-              {({ isActive }) => (
-                <>
-                  <item.icon
-                    className={cn(
-                      "size-4 shrink-0 transition-colors",
-                      isActive ? "text-foreground" : "text-muted-foreground group-hover:text-foreground",
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span>{item.label}</span>
-                  {item.to === "/inbox" && inboxCount > 0 ? (
-                    <span className="ml-auto font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
-                      {inboxCount}
-                    </span>
-                  ) : null}
-                </>
-              )}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="mt-auto space-y-1 border-t border-border px-3 py-3">
-          <SidebarAccount />
-          <OfflineStatusControl variant="sidebar" />
-          <InstallAppButton />
-          <div className="flex items-center justify-between gap-2 px-2 pt-2">
-            <span className="text-xs text-muted-foreground">Theme</span>
-            <div role="group" aria-label="Theme" className="inline-flex items-center rounded-lg bg-muted p-0.5">
-              {THEME_OPTIONS.map((option) => {
-                const active = preference === option.value;
-                return (
-                  <SimpleTooltip key={option.value} label={option.label} side="top">
-                    <button
-                      type="button"
-                      aria-label={option.label}
-                      aria-pressed={active}
-                      onClick={() => setPreference(option.value)}
-                      className={cn(
-                        "inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-                        active
-                          ? "bg-background text-foreground shadow-sm"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      <option.icon className="size-3.5" aria-hidden="true" />
-                    </button>
-                  </SimpleTooltip>
-                );
-              })}
-            </div>
-          </div>
-          <Separator className="my-2" />
-          <div className="flex items-center justify-between px-2 text-[11px] text-muted-foreground">
-            <button
-              type="button"
-              onClick={() => setShortcutsOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              <Keyboard className="size-3.5" aria-hidden="true" />
-              Shortcuts
-            </button>
-            <a
-              href="https://github.com/NOTAM-bobk/devpad"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-            >
-              <GitHubMark className="size-3.5" aria-hidden="true" />
-              GitHub
-            </a>
+              <Search className="size-4" aria-hidden="true" />
+              <span className="flex-1">Search…</span>
+            </Link>
+            <Separator orientation="vertical" className="mx-1 !h-5" />
+            <SimpleTooltip label="GitHub" side="bottom">
+              <a
+                href="https://github.com/NOTAM-bobk/devpad"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="DevPad on GitHub"
+                className={iconButtonClass}
+              >
+                <GitHubMark className="size-[18px]" aria-hidden="true" />
+              </a>
+            </SimpleTooltip>
+            <SimpleTooltip label={resolved === "dark" ? "Light theme" : "Dark theme"} side="bottom">
+              <button
+                type="button"
+                aria-label={resolved === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                onClick={() => setPreference(resolved === "dark" ? "light" : "dark")}
+                className={iconButtonClass}
+              >
+                {resolved === "dark" ? (
+                  <Sun className="size-[18px]" aria-hidden="true" />
+                ) : (
+                  <Moon className="size-[18px]" aria-hidden="true" />
+                )}
+              </button>
+            </SimpleTooltip>
+            <OfflineStatusControl variant="mobile" />
+            <InstallAppButton compact />
+            <Separator orientation="vertical" className="mx-1 !h-5" />
+            <Button onClick={() => openQuickCapture()} className="gap-1.5">
+              <Plus aria-hidden="true" />
+              Capture
+              <span className="ml-1 hidden items-center gap-0.5 opacity-60 xl:flex">
+                <span className="font-mono text-[11px]">{MOD_KEY}K</span>
+              </span>
+            </Button>
+            <HeaderAccountMenu onShowShortcuts={() => setShortcutsOpen(true)} />
           </div>
         </div>
-      </aside>
+      </header>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-background/80 px-4 backdrop-blur-xl lg:hidden">
         <Link
           to="/"
           aria-label="DevPad home"
-          className="inline-flex rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="inline-flex rounded-full focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
         >
           <Wordmark markClassName="size-7" />
         </Link>
@@ -212,8 +171,8 @@ export function AppShell() {
         </div>
       </header>
 
-      <main className="min-h-dvh lg:pl-[240px]">
-        <div className="mx-auto w-full max-w-[1280px] px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pt-7 lg:pb-16">
+      <main className="min-h-dvh">
+        <div className="mx-auto w-full max-w-[1280px] px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pt-10 lg:pb-16">
           <OfflineBanner />
           <Outlet />
         </div>
@@ -224,15 +183,15 @@ export function AppShell() {
         size="icon"
         onClick={() => openQuickCapture()}
         aria-label="Quick capture"
-        className="fixed right-4 bottom-[88px] z-30 size-12 rounded-full shadow-lg shadow-black/20 lg:hidden"
+        className="fixed right-4 bottom-[96px] z-30 size-13 rounded-full shadow-xl shadow-black/25 lg:hidden"
       >
-        <PenLine className="size-5" aria-hidden="true" />
+        <Plus className="size-5" aria-hidden="true" />
       </Button>
 
       {/* Mobile bottom nav */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-3 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 grid h-16 grid-cols-3 gap-1 rounded-full border border-border bg-card/90 p-1.5 shadow-xl shadow-black/10 backdrop-blur-xl lg:hidden"
       >
         {NAV_ITEMS.map((item) => (
           <NavLink
@@ -241,27 +200,20 @@ export function AppShell() {
             end={item.end}
             className={({ isActive }) =>
               cn(
-                "relative flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset focus-visible:outline-none",
-                isActive ? "text-foreground" : "text-muted-foreground",
+                "relative flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                isActive ? "bg-secondary text-foreground" : "text-muted-foreground",
               )
             }
           >
-            {({ isActive }) => (
-              <>
-                <span className="relative">
-                  <item.icon className="size-5" aria-hidden="true" />
-                  {item.to === "/inbox" && inboxCount > 0 ? (
-                    <span className="absolute -top-1.5 -right-3 min-w-3 bg-card px-0.5 text-center font-mono text-[10px] leading-4 font-medium tabular-nums text-brand-strong">
-                      {inboxCount > 99 ? "99+" : inboxCount}
-                    </span>
-                  ) : null}
+            <span className="relative">
+              <item.icon className="size-[18px]" aria-hidden="true" />
+              {item.to === "/inbox" && inboxCount > 0 ? (
+                <span className="absolute -top-1.5 -right-3.5 min-w-4 rounded-full bg-foreground px-1 text-center font-mono text-[9px] leading-4 font-medium tabular-nums text-background">
+                  {inboxCount > 99 ? "99+" : inboxCount}
                 </span>
-                <span>{item.label}</span>
-                {isActive ? (
-                  <span className="absolute top-0 h-0.5 w-8 rounded-full bg-primary" aria-hidden="true" />
-                ) : null}
-              </>
-            )}
+              ) : null}
+            </span>
+            <span>{item.label}</span>
           </NavLink>
         ))}
       </nav>

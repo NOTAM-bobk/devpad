@@ -1,6 +1,5 @@
-import "@fontsource-variable/instrument-sans";
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import "./index.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

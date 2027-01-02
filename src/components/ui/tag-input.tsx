@@ -49,7 +49,7 @@ export function TagInput({ id, value, onChange, placeholder, max = 24, className
     <div
       data-slot="tag-input"
       className={cn(
-        "flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent px-2 py-1.5 shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30",
+        "flex min-h-9 w-full flex-wrap items-center gap-1.5 rounded-xl border border-transparent bg-muted px-2.5 py-1.5 transition-[color,box-shadow] focus-within:border-input focus-within:ring-[3px] focus-within:ring-ring/25 dark:bg-input/30",
         className,
       )}
       onMouseDown={(event) => {
@@ -62,13 +62,13 @@ export function TagInput({ id, value, onChange, placeholder, max = 24, className
       {value.map((tag, index) => (
         <span
           key={tag}
-          className="inline-flex items-center gap-1 rounded-md bg-secondary py-0.5 pr-1 pl-2 text-xs font-medium text-secondary-foreground"
+          className="inline-flex items-center gap-1 rounded-full bg-background py-0.5 pr-1 pl-2.5 text-xs font-medium text-secondary-foreground"
         >
           <span>{tag}</span>
           <button
             type="button"
             aria-label={`Remove ${tag}`}
-            className="rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
             onClick={() => onChange(value.filter((_, itemIndex) => itemIndex !== index))}
           >
             <X className="size-3" />

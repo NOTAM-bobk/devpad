@@ -269,29 +269,29 @@ export function ProjectPage() {
         </div>
       </div>
 
-      <Card className="mt-5 grid grid-cols-3 gap-0 divide-x divide-border py-0 shadow-none">
+      <Card className="mt-6 grid grid-cols-3 gap-0 divide-x divide-border py-0 shadow-none">
         <dl className="contents">
-        <div className="flex flex-col justify-between gap-1 px-3 py-3 sm:px-5">
-          <dt className="text-[11px] leading-tight font-medium text-muted-foreground">Cards done</dt>
-          <dd className="font-mono text-sm font-medium text-foreground tabular-nums">
+        <div className="flex flex-col justify-between gap-1 px-4 py-4 sm:px-6 sm:py-5">
+          <dt className="text-xs leading-tight font-medium text-muted-foreground">Cards done</dt>
+          <dd className="text-2xl font-semibold tracking-tight text-foreground tabular-nums sm:text-3xl">
             {counts.cards_done} / {counts.cards}
           </dd>
         </div>
-        <div className="flex flex-col justify-between gap-1 px-3 py-3 sm:px-5">
-          <dt className="text-[11px] leading-tight font-medium text-muted-foreground">Tasks checked</dt>
-          <dd className="font-mono text-sm font-medium text-foreground tabular-nums">
+        <div className="flex flex-col justify-between gap-1 px-4 py-4 sm:px-6 sm:py-5">
+          <dt className="text-xs leading-tight font-medium text-muted-foreground">Tasks checked</dt>
+          <dd className="text-2xl font-semibold tracking-tight text-foreground tabular-nums sm:text-3xl">
             {counts.checklist_done} / {counts.checklist_items}
           </dd>
         </div>
-        <div className="flex flex-col justify-between gap-1 px-3 py-3 sm:px-5">
-          <dt className="text-[11px] leading-tight font-medium text-muted-foreground">Prompts saved</dt>
-          <dd className="font-mono text-sm font-medium text-foreground tabular-nums">{counts.prompts}</dd>
+        <div className="flex flex-col justify-between gap-1 px-4 py-4 sm:px-6 sm:py-5">
+          <dt className="text-xs leading-tight font-medium text-muted-foreground">Prompts saved</dt>
+          <dd className="text-2xl font-semibold tracking-tight text-foreground tabular-nums sm:text-3xl">{counts.prompts}</dd>
         </div>
         </dl>
       </Card>
 
       <nav aria-label="Project sections" className="dp-no-scrollbar mt-5 overflow-x-auto">
-        <div className="inline-flex h-9 items-center rounded-lg bg-muted p-[3px] text-muted-foreground">
+        <div className="inline-flex h-10 items-center gap-0.5 rounded-full bg-muted p-1 text-muted-foreground">
           {TABS.map((tab) => {
             const active = activeTab === tab.key;
             const count = tabCounts[tab.key];
@@ -301,10 +301,10 @@ export function ProjectPage() {
                 to={`/projects/${project.id}/${tab.key}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-[calc(100%-1px)] items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                  "inline-flex h-full items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                   active
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-foreground/60 hover:text-foreground",
+                    ? "bg-background text-foreground shadow-sm dark:bg-accent"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <tab.icon

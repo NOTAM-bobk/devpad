@@ -216,7 +216,7 @@ export function IdeasTab() {
                   <button
                     type="button"
                     onClick={() => setIdeaParam(idea.id)}
-                    className="rounded-sm text-left outline-none after:absolute after:inset-0 after:rounded-xl"
+                    className="rounded-sm text-left outline-none after:absolute after:inset-0 after:rounded-3xl"
                   >
                     {idea.title}
                   </button>

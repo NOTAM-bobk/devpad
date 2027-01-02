@@ -376,19 +376,19 @@ export function DashboardPage() {
             return (
               <Card
                 key={project.id}
-                className="group relative gap-0 overflow-hidden py-0 pl-1.5 transition-colors hover:border-input has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40"
+                className="group relative gap-0 overflow-hidden py-0 transition-colors hover:bg-accent/40 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40"
               >
                 <span
                   aria-hidden="true"
-                  className="absolute inset-y-4 left-0 w-1 rounded-r-full"
+                  className="absolute top-7 left-6 size-2 rounded-full"
                   style={{ background: colorHex(project.color) }}
                 />
-                <CardContent className="flex flex-1 flex-col px-5 pt-5 pb-4">
+                <CardContent className="flex flex-1 flex-col px-6 pt-6 pb-5 [&>div:first-child]:pl-4">
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="min-w-0 font-display text-[19px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
+                    <h2 className="min-w-0 text-lg leading-snug font-semibold tracking-tight text-foreground">
                       <Link
                         to={`/projects/${project.id}`}
-                        className="rounded-sm outline-none after:absolute after:inset-0 after:rounded-xl"
+                        className="rounded-sm outline-none after:absolute after:inset-0 after:rounded-3xl"
                       >
                         {project.name}
                       </Link>

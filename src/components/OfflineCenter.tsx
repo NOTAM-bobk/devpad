@@ -56,7 +56,7 @@ export function OfflineBanner() {
           ? "border-input bg-muted/80 text-foreground/75"
           : issueCount > 0 && status.pending === 0
             ? "border-destructive/40 bg-destructive/10 text-destructive"
-            : "border-primary/40 bg-brand-soft text-brand-strong",
+            : "border-border bg-muted text-foreground",
       )}
     >
       {!status.online ? (
@@ -107,7 +107,7 @@ export function OfflineStatusControl({ variant }: { variant: "sidebar" | "mobile
           type="button"
           onClick={() => setOpen(true)}
           aria-label={`Sync and account: ${label}`}
-          className="relative inline-flex size-9 items-center justify-center rounded-lg text-foreground/75 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Icon
             className={cn("size-[18px]", status.syncing && "animate-spin", !status.online && "text-brand-strong")}
@@ -148,9 +148,22 @@ export function OfflineStatusControl({ variant }: { variant: "sidebar" | "mobile
 }
 
 /** Install button that appears when the browser offers an install prompt. */
-export function InstallAppButton() {
+export function InstallAppButton({ compact = false }: { compact?: boolean } = {}) {
   const { canInstall } = usePWAInstall();
   if (!canInstall) return null;
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={() => void runInstall()}
+        aria-label="Install app"
+        title="Install app"
+        className="inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Download className="size-[18px]" aria-hidden="true" />
+      </button>
+    );
+  }
   return (
     <button
       type="button"

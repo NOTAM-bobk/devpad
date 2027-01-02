@@ -1,6 +1,7 @@
-import { LogOut } from "lucide-react";
+import { Keyboard, LogOut, Monitor, Moon, Sun } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../hooks/use-auth";
+import { useTheme, type ThemePreference } from "../hooks/use-theme";
 import { flushOutbox } from "../lib/offline/sync";
 import { getStatus } from "../lib/offline/store";
 import { Avatar, AvatarFallback } from "./ui/avatar";
@@ -13,6 +14,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "./ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
 import { Spinner } from "./ui/spinner";
 
 function useSignOutFlow() {
@@ -149,6 +160,54 @@ export function AccountRow() {
           Sign out
         </Button>
       </div>
+      <SignOutDialog open={confirming} onOpenChange={setConfirming} username={username} />
+    </>
+  );
+}
+
+/** Header account menu: theme, shortcuts, and sign out. */
+export function HeaderAccountMenu({ onShowShortcuts }: { onShowShortcuts: () => void }) {
+  const { session } = useAuth();
+  const { preference, setPreference } = useTheme();
+  const [confirming, setConfirming] = useState(false);
+  if (!session) return null;
+  const { username } = session.user;
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={`Account menu for @${username}`}
+          className="inline-flex rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <UserAvatar username={username} className="size-8" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
+            <span className="truncate text-sm font-medium text-foreground">@{username}</span>
+            <span className="text-xs text-muted-foreground">Signed in</span>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Theme</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={preference} onValueChange={(value) => setPreference(value as ThemePreference)}>
+            <DropdownMenuRadioItem value="light">
+              <Sun aria-hidden="true" /> Light
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="dark">
+              <Moon aria-hidden="true" /> Dark
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="system">
+              <Monitor aria-hidden="true" /> System
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={onShowShortcuts}>
+            <Keyboard aria-hidden="true" /> Keyboard shortcuts
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setConfirming(true)}>
+            <LogOut aria-hidden="true" /> Sign out
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <SignOutDialog open={confirming} onOpenChange={setConfirming} username={username} />
     </>
   );

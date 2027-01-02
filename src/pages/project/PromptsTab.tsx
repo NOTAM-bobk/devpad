@@ -201,7 +201,7 @@ export function PromptsTab() {
                     <button
                       type="button"
                       onClick={() => setPromptParam(prompt.id)}
-                      className="rounded-sm text-left outline-none after:absolute after:inset-0 after:rounded-xl"
+                      className="rounded-sm text-left outline-none after:absolute after:inset-0 after:rounded-3xl"
                     >
                       {prompt.title}
                     </button>

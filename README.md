@@ -139,7 +139,7 @@ It runs as a single Cloudflare Worker with a Supabase backend. People sign in wi
 | Offline | Web App Manifest, custom service worker (Vite plugin precache), IndexedDB local store, Cache Storage for file bytes, outbox + snapshot sync |
 | Export / import | fflate (zip), client-side builders shared with the Worker types |
 | Tooling | Cloudflare Vite plugin, `cf` CLI, Vitest with `@cloudflare/vitest-plugin` (Worker tests inside workerd with a mocked Supabase upstream) |
-| Fonts | Bricolage Grotesque, Instrument Sans, JetBrains Mono (self-hosted via Fontsource) |
+| Fonts | Geist and Geist Mono (self-hosted via Fontsource) |
 
 ---
 

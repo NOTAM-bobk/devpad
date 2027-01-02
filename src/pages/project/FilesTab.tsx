@@ -272,7 +272,7 @@ export function FilesTab() {
                                 href={resource.url_or_path}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="rounded-sm outline-none transition-colors hover:text-brand-strong after:absolute after:inset-0 after:rounded-xl"
+                                className="rounded-sm outline-none transition-colors hover:text-brand-strong after:absolute after:inset-0 after:rounded-3xl"
                               >
                                 {resource.title}
                               </a>

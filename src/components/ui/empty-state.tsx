@@ -22,7 +22,7 @@ export function EmptyState({ icon: Icon, title, description, action, secondary, 
         className,
       )}
     >
-      <span className="mb-4 inline-flex size-11 items-center justify-center rounded-lg border border-border bg-muted text-muted-foreground">
+      <span className="mb-4 inline-flex size-11 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
         <Icon className="size-5" aria-hidden="true" />
       </span>
       <h2 className="font-display text-lg font-semibold text-foreground">{title}</h2>

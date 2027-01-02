@@ -141,7 +141,7 @@ export function AuthPage() {
                 <div className="relative">
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[15px] text-muted-foreground"
+                    className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[15px] text-muted-foreground"
                   >
                     @
                   </span>
@@ -187,7 +187,7 @@ export function AuthPage() {
                     onClick={() => setShowPassword((value) => !value)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     aria-pressed={showPassword}
-                    className="absolute top-1/2 right-1.5 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                    className="absolute top-1/2 right-1.5 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                   >
                     {showPassword ? (
                       <EyeOff className="size-4" aria-hidden="true" />
@@ -281,7 +281,7 @@ function WorkbenchPreview() {
       </div>
 
       <Card className="relative mt-4 gap-0 overflow-hidden py-0 pl-1">
-        <span aria-hidden="true" className="absolute inset-y-5 left-0 w-1 rounded-r-full bg-primary" />
+        
         <CardContent className="px-5 py-5 sm:px-6 sm:py-6">
           <div className="flex items-center justify-between gap-3">
             <StatusBadge status="building" />
