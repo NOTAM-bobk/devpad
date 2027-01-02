@@ -158,7 +158,7 @@ export function FilesTab() {
     >
       {dragOver ? (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-background/70 p-6 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-primary bg-card px-10 py-8 text-center shadow-lg">
+          <div className="dp-pop-in flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-card px-10 py-8 text-center shadow-lg">
             <UploadCloud className="size-8 text-brand-strong" aria-hidden="true" />
             <p className="font-display text-lg font-semibold text-foreground">Drop files to upload</p>
             <p className="text-xs text-muted-foreground">Images, PDFs, text, and code up to {MAX_MB} MB each</p>
@@ -167,17 +167,15 @@ export function FilesTab() {
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-foreground/75">
-          {resources.length === 0 ? (
-            "Nothing saved yet"
-          ) : (
-            <>
-              <span className="font-medium text-foreground">{fileCount}</span> {fileCount === 1 ? "file" : "files"} ·{" "}
-              <span className="font-medium text-foreground">{linkCount}</span> {linkCount === 1 ? "link" : "links"}
-            </>
-          )}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
+        {resources.length > 0 ? (
+          <p className="text-[13px] text-muted-foreground">
+            <span className="font-medium text-foreground tabular-nums">{fileCount}</span>{" "}
+            {fileCount === 1 ? "file" : "files"} ·{" "}
+            <span className="font-medium text-foreground tabular-nums">{linkCount}</span>{" "}
+            {linkCount === 1 ? "link" : "links"}
+          </p>
+        ) : null}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <Button variant="secondary" onClick={() => setLinkDialog({ open: true, resource: null })}>
             <Link2 aria-hidden="true" />
             Add link
@@ -206,7 +204,7 @@ export function FilesTab() {
           {uploading.map((name, index) => (
             <span
               key={`${name}-${index}`}
-              className="inline-flex max-w-full items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1 text-xs text-foreground/75"
+              className="inline-flex max-w-full items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1 text-xs text-muted-foreground"
             >
               <Spinner className="size-3 shrink-0" />
               <span className="truncate">Uploading {name}…</span>
@@ -220,7 +218,7 @@ export function FilesTab() {
           <EmptyState
             icon={FolderOpen}
             title="Keep files and links close"
-            description={`Drop in wireframes, screenshots, PDFs, docs, or code files up to ${MAX_MB} MB. Save links to designs and references so they stay with the project.`}
+            description={`Images, PDFs, text, and code up to ${MAX_MB} MB, plus links to designs and docs.`}
             action={
               <Button variant="primary" onClick={() => fileInputRef.current?.click()}>
                 <Upload aria-hidden="true" />
@@ -237,7 +235,7 @@ export function FilesTab() {
         </div>
       ) : (
         <>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="dp-stagger mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {resources.map((resource) => {
               const meta = kindMeta(resource);
               const Icon = meta.icon;
@@ -245,7 +243,7 @@ export function FilesTab() {
               return (
                 <Card
                   key={resource.id}
-                  className="group relative flex flex-col gap-0 overflow-hidden py-0 transition-colors hover:border-input has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40"
+                  className="dp-card group relative flex flex-col gap-0 overflow-hidden py-0 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40"
                 >
                   {isImage ? (
                     <div className="h-36 overflow-hidden border-b border-border bg-muted/60">
@@ -361,9 +359,6 @@ export function FilesTab() {
               );
             })}
           </div>
-          <p className="mt-4 text-center text-xs text-muted-foreground">
-            Drag files anywhere on this page to upload. Images, PDFs, text, and code up to {MAX_MB} MB each.
-          </p>
         </>
       )}
 
@@ -427,7 +422,7 @@ function ResourceThumb({ resourceId, title }: { resourceId: string; title: strin
       <img
         src={url}
         alt={title}
-        className="size-full object-cover"
+        className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
       />
     );
   }
@@ -499,9 +494,7 @@ function LinkDialog({
       <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>{editing ? "Edit link" : "Add a link"}</DialogTitle>
-          <DialogDescription>
-            Save a design file, doc, repo, or reference so it stays one click away from the project.
-          </DialogDescription>
+          <DialogDescription className="sr-only">Add or edit a project link.</DialogDescription>
         </DialogHeader>
         <form onSubmit={(event) => void handleSubmit(event)} className="mt-5 space-y-4">
           <Field label="URL" htmlFor="link-url">
@@ -523,7 +516,7 @@ function LinkDialog({
               </p>
             ) : null}
           </Field>
-          <Field label="Title" htmlFor="link-title" hint="Leave empty to use the site name.">
+          <Field label="Title" htmlFor="link-title" hint="Optional">
             <Input
               id="link-title"
               value={title}

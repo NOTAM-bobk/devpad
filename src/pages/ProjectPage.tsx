@@ -36,6 +36,7 @@ import {
 } from "../components/ui/dropdown-menu";
 import { EmptyState } from "../components/ui/empty-state";
 import { Skeleton } from "../components/ui/skeleton";
+import { Spinner } from "../components/ui/spinner";
 import { useDocumentTitle } from "../hooks/use-debounced-value";
 import { ApiError } from "../lib/api";
 import { downloadProjectExport, getProjectBrief } from "../lib/export-client";
@@ -127,9 +128,10 @@ export function ProjectPage() {
     checklists: counts.checklists,
     files: counts.resources,
   };
+  const busyExport = exporting || copyingBrief;
 
   const handleExport = async (format: "zip" | "json") => {
-    if (exporting) return;
+    if (busyExport) return;
     setExporting(true);
     try {
       await downloadProjectExport(project.id, format);
@@ -142,16 +144,15 @@ export function ProjectPage() {
   };
 
   const handleCopyBrief = async () => {
+    if (busyExport) return;
     setCopyingBrief(true);
     try {
       const text = await getProjectBrief(project.id);
       const ok = await copyToClipboard(text);
       if (ok) {
-        toast.success("Project brief copied", {
-          description: "Paste it into your AI assistant to share full project context.",
-        });
+        toast.success("AI brief copied");
       } else {
-        toast.error("Could not copy automatically. Use Export → Markdown bundle instead.");
+        toast.error("Could not copy automatically. Use Markdown bundle instead.");
       }
     } catch {
       toast.error("Could not build the brief. Try again.");
@@ -166,7 +167,7 @@ export function ProjectPage() {
         <Button variant="ghost" size="sm" asChild className="-ml-2.5 text-muted-foreground">
           <Link to="/">
             <ArrowLeft aria-hidden="true" />
-            All projects
+            Projects
           </Link>
         </Button>
         <div className="flex flex-wrap items-center gap-2">
@@ -176,34 +177,11 @@ export function ProjectPage() {
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" disabled={copyingBrief || exporting}>
-                <Download aria-hidden="true" />
-                {exporting ? "Preparing…" : "Export"}
+              <Button variant="outline" size="iconSm" aria-label="Project actions" aria-busy={busyExport}>
+                {busyExport ? <Spinner className="size-3.5" /> : <MoreHorizontal aria-hidden="true" />}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => void handleExport("zip")}>
-                <Download aria-hidden="true" />
-                Markdown bundle (.zip)
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void handleExport("json")}>
-                <Download aria-hidden="true" />
-                JSON backup
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => void handleCopyBrief()}>
-                <MessageSquareCode aria-hidden="true" />
-                Copy AI brief
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="iconSm" aria-label="Project actions">
-                <MoreHorizontal aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-60">
               <DropdownMenuItem onSelect={() => setEditOpen(true)}>
                 <Pencil aria-hidden="true" />
                 Edit project
@@ -223,6 +201,19 @@ export function ProjectPage() {
                   <Archive aria-hidden="true" />
                 )}
                 {project.status === "archived" ? "Restore project" : "Archive project"}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={busyExport} onSelect={() => void handleExport("zip")}>
+                <Download aria-hidden="true" />
+                Markdown bundle (.zip)
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={busyExport} onSelect={() => void handleExport("json")}>
+                <Download aria-hidden="true" />
+                JSON backup
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={busyExport} onSelect={() => void handleCopyBrief()}>
+                <MessageSquareCode aria-hidden="true" />
+                Copy AI brief
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="danger" onSelect={() => setDeleteOpen(true)}>
@@ -301,14 +292,17 @@ export function ProjectPage() {
                 to={`/projects/${project.id}/${tab.key}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-full items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                  "inline-flex h-full items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-[color,background-color,box-shadow,transform] duration-200 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:scale-95",
                   active
                     ? "bg-background text-foreground shadow-sm dark:bg-accent"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 <tab.icon
-                  className={cn("size-3.5", active ? "text-foreground" : "text-muted-foreground")}
+                  className={cn(
+                    "size-3.5 transition-colors duration-200",
+                    active ? "text-foreground" : "text-muted-foreground",
+                  )}
                   aria-hidden="true"
                 />
                 {tab.label}
@@ -319,7 +313,7 @@ export function ProjectPage() {
         </div>
       </nav>
 
-      <div className="mt-5">
+      <div key={activeTab} className="dp-page-enter mt-5">
         <Outlet context={workspace} />
       </div>
 

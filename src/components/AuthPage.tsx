@@ -98,12 +98,12 @@ export function AuthPage() {
         </header>
 
         <div className="flex flex-1 items-center py-10">
-          <div className="w-full max-w-[392px]">
+          <div className="dp-page-enter w-full max-w-[392px]">
             <h1 className="font-display text-[32px] leading-[1.08] font-semibold tracking-[-0.03em] text-foreground sm:text-[38px]">
               {isSignup ? "Create your DevPad account" : "Sign in to DevPad"}
             </h1>
-            <p className="mt-3 text-[15px] leading-relaxed text-foreground/75">
-              Projects, prompts, roadmap, and files, saved to your account and kept on this device for offline work.
+            <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+              Your projects, prompts, roadmap, and files, synced and ready offline.
             </p>
 
             <Tabs
@@ -127,8 +127,7 @@ export function AuthPage() {
                 role="status"
               >
                 <WifiOff className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                You are offline. Connect to sign in or create an account. Projects already on this device open as soon as
-                you are signed in.
+                You are offline. Connect to sign in or create an account.
               </p>
             ) : null}
 
@@ -223,19 +222,16 @@ export function AuthPage() {
               </Button>
             </form>
 
-            <p className="mt-5 text-[13px] leading-relaxed text-muted-foreground">
-              {isSignup
-                ? "Projects already on this device move into the new account. You can install DevPad and keep working offline."
-                : "New to DevPad? Create an account and your work syncs across browsers."}
-            </p>
           </div>
         </div>
 
-        <footer className="text-xs text-muted-foreground">Free and open source. Your data stays in your account.</footer>
+        <footer className="text-xs text-muted-foreground">Free and open source.</footer>
       </main>
 
-      <aside className="relative hidden items-center justify-center border-l border-border bg-card/40 px-12 lg:flex">
-        <WorkbenchPreview />
+      <aside className="relative hidden items-center justify-center overflow-hidden border-l border-border bg-card/40 px-12 lg:flex">
+        <div className="dp-page-enter">
+          <WorkbenchPreview />
+        </div>
       </aside>
     </div>
   );
@@ -325,7 +321,7 @@ function WorkbenchPreview() {
         </CardContent>
       </Card>
 
-      <ul className="mt-6 space-y-2.5 text-[13px] leading-relaxed text-foreground/75">
+      <ul className="mt-6 space-y-2.5 text-[13px] leading-relaxed text-muted-foreground">
         <li className="flex gap-2.5">
           <Cloud className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span>Sign in from any browser and your projects are there.</span>

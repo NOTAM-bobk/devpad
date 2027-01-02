@@ -17,12 +17,12 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
       <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Keyboard shortcuts</DialogTitle>
-          <DialogDescription>Move through DevPad without reaching for the mouse.</DialogDescription>
+          <DialogDescription className="sr-only">Keys that move you through DevPad faster.</DialogDescription>
         </DialogHeader>
         <ul className="mt-4 divide-y divide-border rounded-xl border border-border bg-muted/40">
           {SHORTCUTS.map((shortcut) => (
             <li key={shortcut.label} className="flex items-center justify-between gap-4 px-3.5 py-2.5 text-sm">
-              <span className="text-foreground/75">{shortcut.label}</span>
+              <span className="text-muted-foreground">{shortcut.label}</span>
               <span className="flex shrink-0 items-center gap-1">
                 {shortcut.keys.map((key) => (
                   <Kbd key={key}>{key}</Kbd>

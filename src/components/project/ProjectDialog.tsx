@@ -103,9 +103,7 @@ export function ProjectDialog({ open, onOpenChange, project, onSaved }: ProjectD
         <DialogHeader>
           <DialogTitle>{editing ? "Edit project" : "New project"}</DialogTitle>
           <DialogDescription>
-            {editing
-              ? "Update the name, goal, status, and labels for this workspace."
-              : "Give the idea a name and a home. You can change everything later."}
+            {editing ? "Update project details." : "Name the project and set it up."}
           </DialogDescription>
         </DialogHeader>
 
@@ -130,7 +128,7 @@ export function ProjectDialog({ open, onOpenChange, project, onSaved }: ProjectD
             ) : null}
           </Field>
 
-          <Field label="Summary" htmlFor="project-summary" hint="One or two lines about what this project does.">
+          <Field label="Summary" htmlFor="project-summary" hint="Optional">
             <Textarea
               id="project-summary"
               rows={2}
@@ -158,7 +156,7 @@ export function ProjectDialog({ open, onOpenChange, project, onSaved }: ProjectD
             </Field>
 
             <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium text-foreground/75" id="project-color-label">
+              <span className="text-[13px] font-medium text-muted-foreground" id="project-color-label">
                 Accent
               </span>
               <div className="flex h-9 items-center gap-2" role="group" aria-labelledby="project-color-label">
@@ -192,7 +190,7 @@ export function ProjectDialog({ open, onOpenChange, project, onSaved }: ProjectD
             />
           </Field>
 
-          <Field label="Tags" htmlFor="project-tags" hint="Use tags to group and filter projects.">
+          <Field label="Tags" htmlFor="project-tags">
             <TagInput id="project-tags" value={tags} onChange={setTags} placeholder="side-project, mobile, health…" />
           </Field>
 

@@ -1,4 +1,4 @@
-import { Copy, Eye, GitBranchPlus, PencilLine, RotateCcw, Trash2, Wand2 } from "lucide-react";
+import { Copy, Eye, GitBranchPlus, MoreHorizontal, PencilLine, RotateCcw, Trash2, Wand2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { Prompt, Workspace } from "../../../shared/types";
@@ -16,6 +16,13 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
 import { Input } from "../ui/input";
 import { Segmented } from "../ui/segmented";
 import { TagInput } from "../ui/tag-input";
@@ -129,7 +136,7 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
   const copyText = async (text: string, message: string) => {
     const ok = await copyToClipboard(text);
     if (ok) toast.success(message);
-    else toast.error("Could not copy to the clipboard. Select the text and copy it manually.");
+    else toast.error("Could not copy. Select the text and copy it manually.");
   };
 
   const saveChanges = async () => {
@@ -232,7 +239,7 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
                       "inline-flex h-7 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                       active
                         ? "border-primary/70 bg-brand-soft text-brand-strong"
-                        : "border-border bg-card text-foreground/75 hover:border-input hover:text-foreground",
+                        : "border-border bg-card text-muted-foreground hover:border-input hover:text-foreground",
                     )}
                   >
                     v{version.version}
@@ -273,11 +280,11 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
           ) : null}
 
           {!isLatest ? (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/60 px-3.5 py-2.5 text-xs text-foreground/75">
-              <span>You are viewing an older version. Restore it to make it the latest.</span>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/60 px-3.5 py-2.5 text-xs text-muted-foreground">
+              <span>Viewing an older version.</span>
               <Button variant="subtle" size="sm" onClick={() => void restoreVersion()} disabled={pending}>
                 <RotateCcw aria-hidden="true" />
-                Restore as latest
+                Restore
               </Button>
             </div>
           ) : null}
@@ -322,7 +329,7 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
             <div className="mt-4 rounded-xl border border-border bg-muted/40 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-medium text-foreground/75">Variables</span>
+                  <span className="text-xs font-medium text-muted-foreground">Variables</span>
                   {variables.map((name) => (
                     <code
                       key={name}
@@ -363,33 +370,42 @@ export function PromptViewer({ workspace, promptId, onOpenChange }: PromptViewer
           ) : null}
 
           <DialogFooter className="flex-wrap gap-3 sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <Button variant="secondary" size="sm" onClick={() => void copyText(displayBody, "Prompt copied")}>
                 <Copy aria-hidden="true" />
                 Copy
               </Button>
               {isLatest ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() => setConfirmDelete(true)}
-                >
-                  <Trash2 aria-hidden="true" />
-                  Delete
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="iconSm"
+                      aria-label="More prompt actions"
+                      className="text-muted-foreground"
+                      disabled={pending}
+                    >
+                      <MoreHorizontal aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" side="top">
+                    <DropdownMenuItem disabled={pending} onSelect={() => void saveAsNewVersion()}>
+                      <GitBranchPlus aria-hidden="true" />
+                      Save as new version
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem variant="danger" onSelect={() => setConfirmDelete(true)}>
+                      <Trash2 aria-hidden="true" />
+                      Delete prompt
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               ) : null}
             </div>
             {isLatest ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <Button variant="secondary" size="sm" onClick={() => void saveAsNewVersion()} disabled={pending}>
-                  <GitBranchPlus aria-hidden="true" />
-                  Save as new version
-                </Button>
-                <Button variant="primary" size="sm" onClick={() => void saveChanges()} disabled={!dirty || pending}>
-                  {updatePrompt.isPending ? "Saving…" : "Save changes"}
-                </Button>
-              </div>
+              <Button variant="primary" size="sm" onClick={() => void saveChanges()} disabled={!dirty || pending}>
+                {updatePrompt.isPending ? "Saving…" : "Save changes"}
+              </Button>
             ) : null}
           </DialogFooter>
         </DialogContent>

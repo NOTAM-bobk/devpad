@@ -26,6 +26,22 @@ async function runInstall(): Promise<void> {
   if (outcome === "accepted") toast.success("DevPad installed");
 }
 
+/** Install state and action shared by the sidebar menu and the sync dialog. */
+export function useInstallApp() {
+  const { canInstall } = usePWAInstall();
+  const [installing, setInstalling] = useState(false);
+  const install = async () => {
+    if (!canInstall || installing) return;
+    setInstalling(true);
+    try {
+      await runInstall();
+    } finally {
+      setInstalling(false);
+    }
+  };
+  return { canInstall, installing, install };
+}
+
 /** Slim banner shown when offline, syncing, waiting, or when an edit was rejected. */
 export function OfflineBanner() {
   const status = useOfflineStatus();
@@ -36,14 +52,14 @@ export function OfflineBanner() {
   if (!status.online) {
     message =
       status.pending > 0
-        ? `Offline. ${pluralChanges(status.pending)} saved on this device will sync when you reconnect.`
-        : "Offline. Keep reading and editing. Changes save on this device and sync when you reconnect.";
+        ? `Offline. ${pluralChanges(status.pending)} saved here will sync later.`
+        : "Offline. Edits save here and sync later.";
   } else if (status.syncing) {
     message = `Syncing ${pluralChanges(status.pending)}…`;
   } else if (status.pending > 0) {
     message = `${pluralChanges(status.pending)} waiting to sync.`;
   } else {
-    message = `${issueCount === 1 ? "One change" : `${issueCount} changes`} could not be saved to the cloud. Open the sync panel for details.`;
+    message = `${issueCount === 1 ? "One change" : `${issueCount} changes`} could not sync. Open the sync panel for details.`;
   }
 
   return (
@@ -53,7 +69,7 @@ export function OfflineBanner() {
       className={cn(
         "mb-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-xl border px-3 py-2 text-xs",
         !status.online
-          ? "border-input bg-muted/80 text-foreground/75"
+          ? "border-input bg-muted/80 text-muted-foreground"
           : issueCount > 0 && status.pending === 0
             ? "border-destructive/40 bg-destructive/10 text-destructive"
             : "border-border bg-muted text-foreground",
@@ -129,7 +145,7 @@ export function OfflineStatusControl({ variant }: { variant: "sidebar" | "mobile
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[11.5px] font-medium text-foreground/75 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon
           className={cn("size-3.5 shrink-0 text-muted-foreground", status.syncing && "animate-spin", !status.online && "text-brand-strong")}
@@ -179,21 +195,12 @@ export function InstallAppButton({ compact = false }: { compact?: boolean } = {}
 function OfflineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const status = useOfflineStatus();
   const pwa = usePWAInstall();
-  const [installing, setInstalling] = useState(false);
-
-  const handleInstall = async () => {
-    setInstalling(true);
-    try {
-      await runInstall();
-    } finally {
-      setInstalling(false);
-    }
-  };
+  const { canInstall, installing, install } = useInstallApp();
 
   const summary = !status.online
     ? status.pending > 0
       ? `Offline. ${pluralChanges(status.pending)} waiting to sync.`
-      : "Offline. Changes are saved on this device."
+      : "Offline. Saved on this device."
     : status.syncing
       ? `Syncing ${pluralChanges(status.pending)}…`
       : status.pending > 0
@@ -205,10 +212,7 @@ function OfflineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
       <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Sync &amp; account</DialogTitle>
-          <DialogDescription>
-            DevPad saves your projects to your account and keeps an offline copy in this browser. Changes sync
-            automatically when you are online.
-          </DialogDescription>
+          <DialogDescription>Projects sync to your account and stay available offline in this browser.</DialogDescription>
         </DialogHeader>
 
         <div className="mt-4 space-y-3">
@@ -223,13 +227,13 @@ function OfflineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
               {status.online ? "Online" : "Offline"}
             </dd>
             <dt className="text-muted-foreground">Changes</dt>
-            <dd className="text-foreground/75">{summary}</dd>
+            <dd className="text-muted-foreground">{summary}</dd>
             <dt className="text-muted-foreground">Last synced</dt>
-            <dd className="text-foreground/75">
+            <dd className="text-muted-foreground">
               {status.lastSyncedAt ? formatRelative(status.lastSyncedAt) : "Not synced yet"}
             </dd>
             <dt className="text-muted-foreground">Saved offline</dt>
-            <dd className="text-foreground/75">
+            <dd className="text-muted-foreground">
               {status.storedProjects === 0
                 ? "No projects saved yet"
                 : `${status.storedProjects} ${status.storedProjects === 1 ? "project" : "projects"} and cached files`}
@@ -260,7 +264,7 @@ function OfflineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           ) : null}
 
           {!pwa.installed && pwa.isIOS ? (
-            <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/50 px-3.5 py-3 text-xs leading-relaxed text-foreground/75">
+            <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/50 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
               <Smartphone className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <p>
                 To install on iPhone or iPad, open DevPad in Safari, tap <span className="font-medium text-foreground">Share</span>,
@@ -289,8 +293,8 @@ function OfflineDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
               Sync now
             </Button>
           ) : null}
-          {pwa.canInstall ? (
-            <Button variant="primary" onClick={() => void handleInstall()} disabled={installing}>
+          {canInstall ? (
+            <Button variant="primary" onClick={() => void install()} disabled={installing}>
               <Download aria-hidden="true" />
               {installing ? "Installing…" : "Install app"}
             </Button>

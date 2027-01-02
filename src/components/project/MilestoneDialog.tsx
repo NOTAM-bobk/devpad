@@ -89,9 +89,7 @@ export function MilestoneDialog({ open, onOpenChange, projectId, milestone, link
         <DialogContent size="md">
           <DialogHeader>
             <DialogTitle>{editing ? "Edit milestone" : "New milestone"}</DialogTitle>
-            <DialogDescription>
-              Milestones mark phases on your roadmap. Give them dates to see them on the timeline.
-            </DialogDescription>
+            <DialogDescription>Milestones mark phases on your roadmap.</DialogDescription>
           </DialogHeader>
 
           <form onSubmit={(event) => void handleSubmit(event)} className="mt-5 space-y-4">

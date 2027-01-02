@@ -47,7 +47,7 @@ export function InboxEditDialog({ open, onOpenChange, item, projectId }: InboxEd
       <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Edit note</DialogTitle>
-          <DialogDescription>Fix a typo or change how this capture is labeled.</DialogDescription>
+          <DialogDescription>Edit this capture.</DialogDescription>
         </DialogHeader>
         <form onSubmit={(event) => void handleSubmit(event)} className="mt-5 space-y-4">
           <Field label="Note" htmlFor="inbox-edit-content">

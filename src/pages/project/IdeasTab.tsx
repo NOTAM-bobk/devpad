@@ -153,7 +153,7 @@ export function IdeasTab() {
           <EmptyState
             icon={Lightbulb}
             title="Park your feature ideas"
-            description="Collect what could be next, rate priority and effort, and send the keepers to your board with one click."
+            description="Collect what could be next. Promote the keepers to your board."
             action={
               <Button variant="primary" onClick={() => setCreateOpen(true)}>
                 <Plus aria-hidden="true" />
@@ -185,7 +185,7 @@ export function IdeasTab() {
           />
         </div>
       ) : (
-        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="dp-stagger mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((idea) => {
             const preview = stripMarkdown(idea.description_md);
             const linkedCard = idea.promoted_card_id
@@ -195,7 +195,7 @@ export function IdeasTab() {
               <Card
                 key={idea.id}
                 className={cn(
-                  "group relative flex flex-col gap-0 px-4 py-4 transition-colors hover:border-input has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40",
+                  "dp-card group relative flex flex-col gap-0 px-4 py-4 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40",
                   idea.status === "dropped" && "opacity-75",
                 )}
               >
@@ -223,10 +223,8 @@ export function IdeasTab() {
                 </h3>
 
                 {preview ? (
-                  <p className="mt-1.5 line-clamp-3 text-[13px] leading-relaxed text-foreground/75">{preview}</p>
-                ) : (
-                  <p className="mt-1.5 text-[13px] italic leading-relaxed text-muted-foreground">No notes yet.</p>
-                )}
+                  <p className="mt-1.5 line-clamp-3 text-[13px] leading-relaxed text-muted-foreground">{preview}</p>
+                ) : null}
 
                 <div className="mt-4 flex flex-1 items-end justify-between gap-2">
                   <span className="text-xs text-muted-foreground">Updated {formatRelative(idea.updated_at)}</span>

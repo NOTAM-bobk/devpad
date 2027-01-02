@@ -102,9 +102,7 @@ export function CardDialog({ open, onOpenChange, workspace, card, defaultColumnI
           <DialogHeader>
             <DialogTitle>{editing ? "Edit card" : "New card"}</DialogTitle>
             <DialogDescription>
-              {editing
-                ? "Update the card, move it to another column, or attach it to a milestone."
-                : "Cards live on the board. Add details now or fill them in later."}
+              {editing ? "Update details, column, or milestone." : "Add a card to the board."}
             </DialogDescription>
           </DialogHeader>
 
@@ -168,7 +166,7 @@ export function CardDialog({ open, onOpenChange, workspace, card, defaultColumnI
 
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="card-description" className="text-[13px] font-medium text-foreground/75">
+                <label htmlFor="card-description" className="text-[13px] font-medium text-muted-foreground">
                   Notes
                 </label>
                 <Segmented
@@ -200,7 +198,6 @@ export function CardDialog({ open, onOpenChange, workspace, card, defaultColumnI
                   className="min-h-[160px]"
                 />
               )}
-              <p className="text-xs leading-relaxed text-muted-foreground">Markdown works here: lists, checkboxes, code, and links.</p>
             </div>
 
             <DialogFooter className="flex-wrap gap-3 sm:justify-between">

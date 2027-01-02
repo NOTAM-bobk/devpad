@@ -9,25 +9,29 @@ import { HeaderAccountMenu } from "../AccountControl";
 import { Wordmark } from "../Logo";
 import { InstallAppButton, OfflineBanner, OfflineStatusControl } from "../OfflineCenter";
 import { useQuickCapture } from "../QuickCapture";
+import { useSearchPalette } from "../SearchPalette";
 import { ShortcutsDialog } from "../ShortcutsDialog";
 import { Button } from "../ui/button";
+import { Kbd } from "../ui/kbd";
 import { Separator } from "../ui/separator";
 import { SimpleTooltip } from "../ui/tooltip";
 
 const NAV_ITEMS = [
   { to: "/", label: "Projects", icon: FolderKanban, end: true },
   { to: "/inbox", label: "Inbox", icon: Inbox, end: false },
-  { to: "/search", label: "Search", icon: Search, end: false },
 ] as const;
 
 const iconButtonClass =
-  "inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none";
+  "inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:scale-95";
 
 export function AppShell() {
   const { openQuickCapture } = useQuickCapture();
+  const { openSearch } = useSearchPalette();
   const { resolved, setPreference } = useTheme();
   const { data: globalInbox } = useGlobalInbox();
   const location = useLocation();
+  const routeProjectId = matchPath("/projects/:projectId/*", location.pathname)?.params.projectId;
+  const routeKey = routeProjectId ? `/projects/${routeProjectId}` : location.pathname;
   const inboxCount = globalInbox?.length ?? 0;
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
@@ -78,7 +82,7 @@ export function AppShell() {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    "inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                    "inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-[color,background-color,transform] duration-150 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:scale-95",
                     isActive ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
                   )
                 }
@@ -94,13 +98,18 @@ export function AppShell() {
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
-            <Link
-              to="/search"
-              className="flex h-9 w-60 items-center gap-2 rounded-xl bg-muted px-3.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+            <button
+              type="button"
+              onClick={() => openSearch()}
+              className="group flex h-9 w-60 items-center gap-2 rounded-full bg-muted px-3.5 text-sm text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.98]"
             >
-              <Search className="size-4" aria-hidden="true" />
-              <span className="flex-1">Search…</span>
-            </Link>
+              <Search
+                className="size-4 transition-transform duration-200 group-hover:scale-110"
+                aria-hidden="true"
+              />
+              <span className="flex-1 text-left">Search…</span>
+              <Kbd className="h-[18px] min-w-[18px] px-1 text-[9.5px]">/</Kbd>
+            </button>
             <Separator orientation="vertical" className="mx-1 !h-5" />
             <SimpleTooltip label="GitHub" side="bottom">
               <a
@@ -121,9 +130,9 @@ export function AppShell() {
                 className={iconButtonClass}
               >
                 {resolved === "dark" ? (
-                  <Sun className="size-[18px]" aria-hidden="true" />
+                  <Sun key="sun" className="size-[18px] animate-[dp-pop-in_220ms_ease-out]" aria-hidden="true" />
                 ) : (
-                  <Moon className="size-[18px]" aria-hidden="true" />
+                  <Moon key="moon" className="size-[18px] animate-[dp-pop-in_220ms_ease-out]" aria-hidden="true" />
                 )}
               </button>
             </SimpleTooltip>
@@ -133,8 +142,9 @@ export function AppShell() {
             <Button onClick={() => openQuickCapture()} className="gap-1.5">
               <Plus aria-hidden="true" />
               Capture
-              <span className="ml-1 hidden items-center gap-0.5 opacity-60 xl:flex">
-                <span className="font-mono text-[11px]">{MOD_KEY}K</span>
+              <span className="ml-1 hidden items-center gap-1.5 opacity-65 xl:flex">
+                <span className="font-mono text-[11px]">{MOD_KEY}</span>
+                <span className="font-mono text-[11px]">K</span>
               </span>
             </Button>
             <HeaderAccountMenu onShowShortcuts={() => setShortcutsOpen(true)} />
@@ -153,9 +163,9 @@ export function AppShell() {
         </Link>
         <div className="flex items-center gap-0.5">
           <OfflineStatusControl variant="mobile" />
-          <Link to="/search" aria-label="Search" className={iconButtonClass}>
+          <button type="button" onClick={() => openSearch()} aria-label="Search" className={iconButtonClass}>
             <Search className="size-[18px]" aria-hidden="true" />
-          </Link>
+          </button>
           <button
             type="button"
             aria-label={resolved === "dark" ? "Switch to light theme" : "Switch to dark theme"}
@@ -163,9 +173,9 @@ export function AppShell() {
             className={iconButtonClass}
           >
             {resolved === "dark" ? (
-              <Sun className="size-[18px]" aria-hidden="true" />
+              <Sun key="sun" className="size-[18px] animate-[dp-pop-in_220ms_ease-out]" aria-hidden="true" />
             ) : (
-              <Moon className="size-[18px]" aria-hidden="true" />
+              <Moon key="moon" className="size-[18px] animate-[dp-pop-in_220ms_ease-out]" aria-hidden="true" />
             )}
           </button>
         </div>
@@ -174,7 +184,9 @@ export function AppShell() {
       <main className="min-h-dvh">
         <div className="mx-auto w-full max-w-[1280px] px-4 pt-6 pb-28 sm:px-6 lg:px-8 lg:pt-10 lg:pb-16">
           <OfflineBanner />
-          <Outlet />
+          <div key={routeKey} className="dp-page-enter">
+            <Outlet />
+          </div>
         </div>
       </main>
 
@@ -200,7 +212,7 @@ export function AppShell() {
             end={item.end}
             className={({ isActive }) =>
               cn(
-                "relative flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+                "relative flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium transition-[color,background-color,transform] duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
                 isActive ? "bg-secondary text-foreground" : "text-muted-foreground",
               )
             }
@@ -216,6 +228,14 @@ export function AppShell() {
             <span>{item.label}</span>
           </NavLink>
         ))}
+        <button
+          type="button"
+          onClick={() => openSearch()}
+          className="relative flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium text-muted-foreground transition-[color,background-color,transform] duration-200 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-95"
+        >
+          <Search className="size-[18px]" aria-hidden="true" />
+          <span>Search</span>
+        </button>
       </nav>
 
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />

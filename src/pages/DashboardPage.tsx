@@ -4,13 +4,10 @@ import {
   Download,
   FolderKanban,
   FolderOpen,
-  ListChecks,
-  MessageSquareCode,
   MoreHorizontal,
   Pencil,
   Plus,
-  Search,
-  SquareKanban,
+  Sparkles,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -35,6 +32,7 @@ import {
 import { EmptyState } from "../components/ui/empty-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Skeleton } from "../components/ui/skeleton";
+import { Spinner } from "../components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useDocumentTitle } from "../hooks/use-debounced-value";
 import { api, type ImportResponse } from "../lib/api";
@@ -58,13 +56,6 @@ const FILTERS: Array<{ key: FilterKey; label: string }> = [
 function matchesFilter(project: ProjectSummary, filter: FilterKey): boolean {
   return filter === "active" ? project.status !== "archived" : project.status === filter;
 }
-
-const FEATURES = [
-  { icon: MessageSquareCode, label: "Prompt library" },
-  { icon: SquareKanban, label: "Kanban + timeline" },
-  { icon: ListChecks, label: "Nested checklists" },
-  { icon: FolderOpen, label: "Files & links" },
-];
 
 export function DashboardPage() {
   useDocumentTitle("Projects");
@@ -94,6 +85,7 @@ export function DashboardPage() {
   }, [location.state, location.pathname, navigate]);
 
   const allProjects = projects ?? [];
+  const hasProjects = allProjects.length > 0;
   const allTags = useMemo(() => {
     const seen = new Set<string>();
     const out: string[] = [];
@@ -174,8 +166,8 @@ export function DashboardPage() {
       toast.success(`Imported ${data.project.name}`, {
         description:
           skipped > 0
-            ? `Uploaded file contents are not in a JSON backup, so ${skipped} file ${skipped === 1 ? "entry was" : "entries were"} skipped. Links and all text were imported.`
-            : "Cards, prompts, ideas, checklists, inbox notes, and links are ready.",
+            ? `Links and text imported. ${skipped} file ${skipped === 1 ? "entry was" : "entries were"} skipped because JSON backups do not hold file contents.`
+            : undefined,
       });
       navigate(`/projects/${data.project.id}`);
     } catch (error) {
@@ -185,21 +177,15 @@ export function DashboardPage() {
     }
   };
 
-  const hasProjects = allProjects.length > 0;
   const filtersActive = filter !== "active" || tag !== "all";
 
   return (
     <div>
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-display text-[32px] leading-tight font-semibold tracking-[-0.03em] text-foreground sm:text-[36px]">
-            Projects
-          </h1>
-          <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-            Prompts, boards, checklists, and files for everything you are building.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-[32px] leading-tight font-semibold tracking-[-0.03em] text-foreground sm:text-[36px]">
+          Projects
+        </h1>
+        <div className="flex items-center gap-2">
           <input
             ref={importInputRef}
             type="file"
@@ -208,19 +194,34 @@ export function DashboardPage() {
             aria-label="Import JSON backup"
             onChange={(event) => void importBackup(event)}
           />
-          <Button variant="outline" size="lg" onClick={() => importInputRef.current?.click()} disabled={importing}>
-            <Upload aria-hidden="true" />
-            {importing ? "Importing…" : "Import backup"}
-          </Button>
           <Button size="lg" onClick={openCreate}>
             <Plus aria-hidden="true" />
             New project
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="icon-lg" aria-label="More project actions" disabled={importing}>
+                {importing ? <Spinner className="size-4" /> : <MoreHorizontal aria-hidden="true" />}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={importing} onSelect={() => importInputRef.current?.click()}>
+                <Upload aria-hidden="true" />
+                Import JSON backup
+              </DropdownMenuItem>
+              {hasProjects ? (
+                <DropdownMenuItem disabled={sampleProject.isPending} onSelect={loadSample}>
+                  <Sparkles aria-hidden="true" />
+                  Load sample project
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
       {hasProjects ? (
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <div className="dp-stagger mt-6 grid gap-3 sm:grid-cols-3">
           {[
             { label: "Active projects", value: String(stats.active), detail: undefined },
             {
@@ -264,16 +265,9 @@ export function DashboardPage() {
           </Tabs>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="md" asChild className="w-full justify-start text-muted-foreground sm:w-52">
-              <Link to="/search">
-                <Search aria-hidden="true" />
-                <span className="flex-1">Search everything</span>
-                <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">/</span>
-              </Link>
-            </Button>
             {allTags.length > 0 ? (
               <Select value={tag} onValueChange={setTag}>
-                <SelectTrigger aria-label="Filter by tag" className="w-[150px]">
+                <SelectTrigger aria-label="Filter by tag" className="w-[150px] rounded-full">
                   <SelectValue placeholder="All tags" />
                 </SelectTrigger>
                 <SelectContent>
@@ -287,7 +281,7 @@ export function DashboardPage() {
               </Select>
             ) : null}
             <Select value={sort} onValueChange={(value) => setSort(value as SortKey)}>
-              <SelectTrigger aria-label="Sort projects" className="w-[170px]">
+              <SelectTrigger aria-label="Sort projects" className="w-[170px] rounded-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -319,15 +313,14 @@ export function DashboardPage() {
         </div>
       ) : !hasProjects ? (
         <Card className="mt-6 items-center gap-0 border-dashed bg-card/50 px-6 py-14 text-center shadow-none sm:px-12 sm:py-16">
-          <div className="mx-auto mb-5 flex size-14 items-center justify-center rounded-xl border border-border bg-card">
+          <div className="dp-pop-in mx-auto mb-5 flex size-14 items-center justify-center rounded-2xl border border-border bg-card">
             <LogoMark className="size-8" />
           </div>
           <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-foreground">
             Your next project starts here
           </h2>
           <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-muted-foreground">
-            Give an idea its own workspace: saved AI prompts, a drag-and-drop roadmap, feature ideas, checklists, and
-            project files.
+            Prompts, boards, checklists, and files in one workspace.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
             <Button size="lg" onClick={openCreate}>
@@ -338,21 +331,13 @@ export function DashboardPage() {
               {sampleProject.isPending ? "Adding sample…" : "Load sample project"}
             </Button>
           </div>
-          <div className="mx-auto mt-8 flex max-w-lg flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
-            {FEATURES.map((feature) => (
-              <span key={feature.label} className="inline-flex items-center gap-1.5">
-                <feature.icon className="size-3.5" aria-hidden="true" />
-                {feature.label}
-              </span>
-            ))}
-          </div>
         </Card>
       ) : visible.length === 0 ? (
         <div className="mt-6">
           <EmptyState
             icon={FolderKanban}
             title="No projects match these filters"
-            description="Try another status or clear the tag filter to see the rest of your projects."
+            description="Try another status or clear the tag filter."
             action={
               filtersActive ? (
                 <Button
@@ -369,14 +354,14 @@ export function DashboardPage() {
           />
         </div>
       ) : (
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="dp-stagger mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((project) => {
             const done = project.counts.cards_done + project.counts.checklist_done;
             const total = project.counts.cards + project.counts.checklist_items;
             return (
               <Card
                 key={project.id}
-                className="group relative gap-0 overflow-hidden py-0 transition-colors hover:bg-accent/40 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40"
+                className="dp-card group relative gap-0 overflow-hidden py-0 hover:bg-accent/40 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40"
               >
                 <span
                   aria-hidden="true"
@@ -447,9 +432,11 @@ export function DashboardPage() {
                     </DropdownMenu>
                   </div>
 
-                  <p className="mt-1.5 line-clamp-2 min-h-[2.7em] text-sm leading-relaxed text-muted-foreground">
-                    {project.summary || "No summary yet."}
-                  </p>
+                  {project.summary ? (
+                    <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                      {project.summary}
+                    </p>
+                  ) : null}
 
                   {project.tech_stack.length > 0 ? (
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">

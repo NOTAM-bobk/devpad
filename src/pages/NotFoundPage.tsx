@@ -11,7 +11,7 @@ export function NotFoundPage() {
       <EmptyState
         icon={Compass}
         title="This page took a wrong turn"
-        description="The address does not match anything in DevPad. Head back to your projects and pick up where you left off."
+        description="The address does not match anything in DevPad."
         action={
           <Button variant="primary" asChild>
             <Link to="/">Back to projects</Link>

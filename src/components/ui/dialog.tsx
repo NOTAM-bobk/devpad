@@ -27,7 +27,7 @@ function DialogOverlay({ className, ...props }: React.ComponentProps<typeof Dial
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 dark:bg-black/70",
+        "fixed inset-0 z-50 bg-black/45 backdrop-blur-[3px] data-[state=closed]:animate-[dp-fade-in_140ms_ease-in_reverse] data-[state=open]:animate-[dp-fade-in_180ms_ease-out] dark:bg-black/65",
         className,
       )}
       {...props}
@@ -49,22 +49,24 @@ function DialogContent({
   placement = "center",
   showClose = true,
   showCloseButton,
+  overlayClassName,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   size?: keyof typeof sizeClasses;
   placement?: "center" | "top";
   showClose?: boolean;
   showCloseButton?: boolean;
+  overlayClassName?: string;
 }) {
   const close = showCloseButton ?? showClose;
 
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed left-[50%] z-50 grid w-[calc(100%-2rem)] max-w-[calc(100%-2rem)] translate-x-[-50%] gap-4 rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-2xl shadow-black/20 duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:p-6",
+          "fixed left-[50%] z-50 grid w-[calc(100%-2rem)] max-w-[calc(100%-2rem)] translate-x-[-50%] gap-4 rounded-3xl border border-border bg-card p-6 text-card-foreground shadow-2xl shadow-black/20 outline-none data-[state=closed]:animate-[dp-dialog-out_140ms_ease-in] data-[state=open]:animate-[dp-dialog-in_240ms_cubic-bezier(0.16,1,0.3,1)] sm:p-6",
           placement === "center"
             ? "top-[50%] max-h-[calc(100dvh-2rem)] translate-y-[-50%] overflow-y-auto"
             : "top-[8vh] max-h-[84dvh] translate-y-0 overflow-hidden",

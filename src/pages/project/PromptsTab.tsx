@@ -117,7 +117,7 @@ export function PromptsTab() {
                   "inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                   activeTag === "all"
                     ? "border-transparent bg-foreground text-background"
-                    : "border-border bg-card text-foreground/75 hover:border-input hover:text-foreground",
+                    : "border-border bg-card text-muted-foreground hover:border-input hover:text-foreground",
                 )}
               >
                 All
@@ -134,7 +134,7 @@ export function PromptsTab() {
                       "inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                       active
                         ? "border-primary/70 bg-brand-soft text-brand-strong"
-                        : "border-border bg-card text-foreground/75 hover:border-input hover:text-foreground",
+                        : "border-border bg-card text-muted-foreground hover:border-input hover:text-foreground",
                     )}
                   >
                     #{tag}
@@ -155,7 +155,7 @@ export function PromptsTab() {
           <EmptyState
             icon={MessageSquareCode}
             title="Save the prompts that work"
-            description="Keep your best system prompts, UI briefs, and debugging instructions here. Tag them, version them, and copy with one click."
+            description="Save prompts you reuse. Version them and copy in one click."
             action={
               <Button variant="primary" onClick={() => setCreateOpen(true)}>
                 <Plus aria-hidden="true" />
@@ -187,14 +187,14 @@ export function PromptsTab() {
           />
         </div>
       ) : (
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <div className="dp-stagger mt-5 grid gap-4 md:grid-cols-2">
           {filtered.map((family) => {
             const prompt = family.latest;
             const variables = extractVariables(prompt.body);
             return (
               <Card
                 key={family.rootId}
-                className="group relative flex flex-col gap-0 px-4 py-4 transition-colors hover:border-input has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40"
+                className="dp-card group relative flex flex-col gap-0 px-4 py-4 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/40"
               >
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="min-w-0 font-display text-[17px] font-semibold leading-snug tracking-[-0.015em] text-foreground">
@@ -228,23 +228,18 @@ export function PromptsTab() {
                   ) : null}
                 </div>
 
-                <pre className="mt-3 max-h-[7.25rem] overflow-hidden whitespace-pre-wrap break-words rounded-xl border border-border/70 bg-muted/50 p-3 font-mono text-xs leading-relaxed text-foreground/75">
+                <pre className="mt-3 max-h-[7.25rem] overflow-hidden whitespace-pre-wrap break-words rounded-xl border border-border/70 bg-muted/50 p-3 font-mono text-xs leading-relaxed text-muted-foreground">
                   {prompt.body.trim() ? prompt.body : "Empty prompt. Open it to start writing."}
                 </pre>
 
-                <div className="mt-3 flex flex-1 items-end justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {variables.length > 0 ? (
-                      <span className="inline-flex items-center gap-1 text-brand-strong">
-                        <Braces className="size-3" aria-hidden="true" />
-                        {variables.length} {variables.length === 1 ? "variable" : "variables"}
-                      </span>
-                    ) : null}
-                    <span>Updated {formatRelative(prompt.updated_at)}</span>
-                  </div>
-                  <span className="text-xs font-medium text-muted-foreground transition-colors group-hover:text-brand-strong">
-                    Open
-                  </span>
+                <div className="mt-3 flex flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  {variables.length > 0 ? (
+                    <span className="inline-flex items-center gap-1 text-brand-strong">
+                      <Braces className="size-3" aria-hidden="true" />
+                      {variables.length} {variables.length === 1 ? "variable" : "variables"}
+                    </span>
+                  ) : null}
+                  <span>Updated {formatRelative(prompt.updated_at)}</span>
                 </div>
               </Card>
             );
@@ -320,7 +315,7 @@ function PromptCreateDialog({
         <DialogHeader>
           <DialogTitle>New prompt</DialogTitle>
           <DialogDescription>
-            Save a prompt you want to reuse. Wrap changeable parts in double braces, like{" "}
+            Wrap changeable parts in double braces, like{" "}
             <code className="rounded bg-muted px-1 font-mono text-[12px]">{"{{goal}}"}</code>.
           </DialogDescription>
         </DialogHeader>

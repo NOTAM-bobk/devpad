@@ -17,7 +17,7 @@ export function Field({
 }) {
   return (
     <div data-slot="field" className={cn("flex flex-col gap-2", className)}>
-      <Label htmlFor={htmlFor} className="text-[13px] leading-none font-medium text-foreground/80">
+      <Label htmlFor={htmlFor} className="text-[13px] leading-none font-medium text-foreground">
         {label}
       </Label>
       {children}

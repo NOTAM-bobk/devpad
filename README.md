@@ -51,13 +51,14 @@ It runs as a single Cloudflare Worker with a Supabase backend. People sign in wi
 ### Projects dashboard
 
 - Create, edit, archive, restore, and delete projects. Each project has a summary, status (`idea`, `building`, `paused`, `shipped`, `archived`), tech stack, and tags.
-- Project cards show live progress (board cards done + checklist items checked), status filter, tag filter, sort order, and a search box that opens global search.
+- Project cards show task counts (board cards done + checklist items checked), with status filter tabs, tag filter, and sort order. Search lives in the header and opens the search popup from any page.
+- Import backup and Load sample project live in the header's 3-dot menu. Every project card has its own 3-dot menu for open, edit, export, archive, and delete.
 - **Load sample project** seeds the full demo project ("Water Intake Tracker App"), including its notes file. It works offline and syncs like any other project.
 
 ### Inbox and quick capture
 
 - Global inbox plus a per-project inbox for loose notes.
-- **Quick capture** from anywhere with `Ctrl/⌘ K` (sidebar button, desktop shortcut, or the mobile capture button). Pick a project or leave it in the global inbox.
+- **Quick capture** from anywhere with `Ctrl/⌘ K` (Capture button in the header, keyboard shortcut, or the floating mobile button). Pick a project or leave it in the global inbox.
 - Convert any capture with one click into an **Idea**, **Prompt**, **Board card**, or **Checklist item**. The item type hint is detected from the text and can be edited.
 
 ### Prompt library
@@ -83,8 +84,8 @@ It runs as a single Cloudflare Worker with a Supabase backend. People sign in wi
 ### Checklists
 
 - Multiple named checklists per project.
-- Nested sub-tasks, inline add, rename, reorder, delete, and collapse.
-- Live progress for every checklist rolls up into the project progress bar.
+- Nested sub-tasks, inline add, rename, reorder, delete, and collapse. Task actions (add sub-task, move up, move down, delete) live in a 3-dot menu on each row.
+- Task counts roll up into the project stats strip.
 
 ### Files and resources
 
@@ -95,32 +96,36 @@ It runs as a single Cloudflare Worker with a Supabase backend. People sign in wi
 
 ### Search
 
-- Global search (`/` or the sidebar Search link) across projects, prompts, ideas, cards, checklist items, and inbox notes (including the global inbox), with snippets and highlighted matches.
-- Filter by project and by tag. Type `#tag` in the search box as a shortcut for the tag filter.
+- Search opens as a rounded popup over the current page. Press `/`, click the Search field in the header, or use the Search button on mobile.
+- It searches projects, prompts, ideas, cards, checklist items, and inbox notes (including the global inbox), with snippets and highlighted matches.
+- Use `↑` and `↓` to move through results and `Enter` to open one. Filter by project and by tag from the filter row at the top of the popup.
 
 ### Export and import
 
+- Project exports and the AI brief live in the project's 3-dot menu.
 - **Markdown bundle (.zip)**: one file per section plus the project overview.
 - **JSON backup**: the full project workspace with a schema version, UUIDs, and ISO timestamps.
 - **AI brief**: a compact Markdown summary of the project for pasting into an AI assistant.
 - Exports are built in the browser from the on-device workspace copy, so they work offline and always match what you see.
-- **Import backup** (dashboard): choose a DevPad JSON backup to add it as a new project with fresh ids and a unique slug. Cards, prompts and versions, ideas, checklists and sub-tasks, inbox notes, and links are restored. Uploaded file bytes are not part of a JSON backup, so file entries are skipped and reported; links and all text are kept.
+- **Import backup** (dashboard header's 3-dot menu): choose a DevPad JSON backup to add it as a new project with fresh ids and a unique slug. Cards, prompts and versions, ideas, checklists and sub-tasks, inbox notes, and links are restored. Uploaded file bytes are not part of a JSON backup, so file entries are skipped and reported; links and all text are kept.
 
 ### Offline-first PWA
 
-- **Install it as an app** from Chrome or Edge (the **Install app** button appears when the browser offers installation), or from Safari on iPhone and iPad via Share → Add to Home Screen. The manifest includes maskable icons and app shortcuts for Inbox and Search.
+- **Install it as an app** from Chrome or Edge (**Install app** appears in the header or the sync panel when the browser offers installation), or from Safari on iPhone and iPad via Share → Add to Home Screen. The manifest includes maskable icons and app shortcuts for Inbox and Search.
 - **The app shell is precached** by a custom service worker (`pwa/sw-template.js`): pages, scripts, styles, and fonts load offline, and every client-side route falls back to the cached shell.
 - **Your workspace lives on the device too.** Projects, inbox, prompts, cards, ideas, checklists, and links are stored in IndexedDB, so every project opens and searches offline. Stored files (up to 40 per sync, 10 MB each) are prefetched into Cache Storage once you have visited online.
 - **Offline writes are local-first.** Creating, editing, reordering, deleting, uploading files, converting inbox items, and importing backups all work with no connection. Each change marks the workspace dirty and queues uploads in a durable outbox. When you reconnect, DevPad uploads waiting files and sends the workspace snapshot with its base revision.
 - **Conflict handling.** If the cloud workspace changed since this device last synced, the Worker merges the two copies (last-write-wins per project by `updated_at`, union of inbox items, tombstones for deletes) and returns the merged state. The device then keeps the old revision if it has newer local edits, so the next save triggers another merge instead of overwriting remote work.
-- **Sync feedback.** A banner shows offline, syncing, waiting, and rejected states. The sidebar (desktop) or header status icon (mobile) opens the **Sync & account** panel with the signed-in username, sign out, connection state, pending count, last sync time, saved projects, an install button, and details for any change the cloud rejected. **Saved to cloud** means the device matches the server.
+- **Sync feedback.** A banner shows offline, syncing, waiting, and rejected states. The sync status icon in the header opens the **Sync & account** panel with the signed-in username, sign out, connection state, pending count, last sync time, saved projects, an install button, and details for any change the cloud rejected. **Saved to cloud** means the device matches the server.
 - **How to test offline:** sign in online once, wait for the status to show **Saved to cloud**, then turn off network access (or use DevTools → Network → Offline) and reload. Open projects, edit, upload a small file, search, export, then reconnect and press **Sync now** (or wait for the automatic sync on reconnect/focus). A signed-in session stays valid offline until its refresh token expires or you sign out.
 - **Limits:** the offline cache is per browser and per origin. Signing out removes it from this device. Cloud workspace snapshots are capped at 8 MB of JSON, files at 10 MB each; very large workspaces get a clear message in the sync panel.
 
 ### Experience
 
 - Light, dark, and system themes. The choice is saved in the browser.
-- Responsive layout: sidebar on desktop, bottom navigation and a floating capture button on mobile.
+- Responsive layout: sticky top navigation on desktop, a pill bottom navigation and a floating capture button on mobile. The account menu holds theme and sign-out controls.
+- Motion with a purpose: popups and menus scale in, pages and card grids ease in, cards lift on hover, buttons press in, and checked tasks pop. All motion turns off with reduced-motion settings.
+- Rarely used actions live in 3-dot menus so primary actions and content stay easy to read.
 - Accessible primitives from [shadcn/ui](https://ui.shadcn.com/) (Radix UI), visible focus rings, keyboard-friendly drag and drop, labeled controls, and reduced-motion support.
 
 ---
@@ -282,11 +287,11 @@ Mutating `/api/*` requests with a cross-site `Sec-Fetch-Site` header or foreign 
 | Shortcut | Action |
 | --- | --- |
 | `Ctrl/⌘ K` | Open quick capture |
-| `/` | Open search (when not typing in a field) |
+| `/` | Open the search popup (when not typing in a field) |
 | `?` | Open the keyboard shortcut list (when not typing in a field) |
 | `Enter` | Add an item in inline composers (cards, tasks, inbox) |
 | `Esc` | Close dialogs and popovers |
-| `Tab`, arrows, `Space` | Move cards and checklist items with the keyboard on their drag handles or reorder buttons |
+| `Tab`, arrows, `Space` | Move cards with the keyboard on their drag handles; checklist rows reorder from their 3-dot menu |
 
 ---
 
@@ -322,9 +327,9 @@ supabase/migrations/0001_init.sql   Tables, trigger, RLS policies, private stora
 pwa/sw-template.js          Service worker source (precache list injected at build time)
 public/                     Favicon, PWA manifest and icons, static headers (_headers)
 src/
-  pages/                    Dashboard, project workspace tabs, global inbox, search
+  pages/                    Dashboard, project workspace tabs, global inbox
   components/               AuthPage, AccountControl, layout, board, timeline, dialogs,
-                            OfflineCenter, ShortcutsDialog, UI kit
+                            SearchPalette, QuickCapture, OfflineCenter, ShortcutsDialog, UI kit
   lib/auth/                 Session storage, refresh, signed fetch, per-device owner
   lib/offline/              IndexedDB store, local API engine, sync engine, file cache
   lib/pwa.ts                Service worker registration and install prompt state

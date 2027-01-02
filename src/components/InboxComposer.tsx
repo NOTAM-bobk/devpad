@@ -9,11 +9,10 @@ import { Kbd } from "./ui/kbd";
 interface InboxComposerProps {
   projectId: string | null;
   placeholder?: string;
-  hint?: string;
 }
 
 /** Capture box used on the project Inbox tab and the global Inbox page. */
-export function InboxComposer({ projectId, placeholder, hint }: InboxComposerProps) {
+export function InboxComposer({ projectId, placeholder }: InboxComposerProps) {
   const capture = useCapture();
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -46,7 +45,7 @@ export function InboxComposer({ projectId, placeholder, hint }: InboxComposerPro
         event.preventDefault();
         submit();
       }}
-      className="rounded-xl border border-border bg-card p-3 transition-colors focus-within:border-ring"
+      className="rounded-2xl border border-border bg-card p-3 shadow-xs transition-[border-color,box-shadow] duration-200 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/20"
     >
       <div className="flex items-start gap-2.5">
         <PenLine className="mt-1.5 size-4 shrink-0 text-brand-strong" aria-hidden="true" />
@@ -56,13 +55,12 @@ export function InboxComposer({ projectId, placeholder, hint }: InboxComposerPro
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
           rows={2}
-          placeholder={placeholder ?? "Drop a raw thought, prompt, or link…"}
+          placeholder={placeholder ?? "Capture a thought, link, or prompt…"}
           aria-label="Capture a note"
           className="min-h-[3.25rem] w-full resize-y bg-transparent py-1 text-[15px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
         />
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
-        <span className="text-xs text-muted-foreground">{hint ?? "Links, prompts, and rough notes all work here."}</span>
+      <div className="mt-2 flex items-center justify-end gap-2 border-t border-border/70 pt-2.5">
         <Button type="submit" variant="primary" size="sm" disabled={!text.trim() || capture.isPending}>
           <Send aria-hidden="true" />
           {capture.isPending ? "Saving…" : "Capture"}

@@ -202,14 +202,8 @@ export function Board({ workspace, onOpenCard, onRenameColumn, onDeleteColumn, o
     return workspace.columns.find((entry) => entry.id === columnId)?.name ?? "another";
   };
 
-  const cardCount = workspace.cards.length;
-
   return (
     <div>
-      <p className="mb-3 hidden text-xs text-muted-foreground sm:block">
-        Drag the grip handle to reorder cards or move them between columns. Arrow keys work too.
-      </p>
-
       <DndContext
         sensors={sensors}
         collisionDetection={closestCorners}
@@ -252,7 +246,7 @@ export function Board({ workspace, onOpenCard, onRenameColumn, onDeleteColumn, o
           <button
             type="button"
             onClick={onAddColumn}
-            className="flex h-11 w-[260px] shrink-0 items-center justify-center gap-2 self-start rounded-xl border border-dashed border-input/80 text-[13px] font-medium text-foreground/75 transition-colors hover:border-ring hover:bg-brand-soft/40 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:w-[280px]"
+            className="flex h-11 w-[260px] shrink-0 items-center justify-center gap-2 self-start rounded-xl border border-dashed border-input/80 text-[13px] font-medium text-muted-foreground transition-[color,background-color,border-color,scale] duration-150 hover:border-ring hover:bg-brand-soft/40 hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.98] sm:w-[280px]"
           >
             <Plus className="size-4" aria-hidden="true" />
             Add column
@@ -271,12 +265,6 @@ export function Board({ workspace, onOpenCard, onRenameColumn, onDeleteColumn, o
           ) : null}
         </DragOverlay>
       </DndContext>
-
-      {cardCount === 0 ? (
-        <p className="mt-2 text-xs text-muted-foreground">
-          The board is empty. Use “Add a card” inside any column, or promote an idea from the Ideas tab.
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -379,8 +367,8 @@ function BoardColumnView({
       <div
         ref={setNodeRef}
         className={cn(
-          "flex min-h-[96px] flex-1 flex-col gap-2 rounded-b-xl px-2.5 pb-2 transition-colors",
-          isOver && "bg-brand-soft/50",
+          "flex min-h-[96px] flex-1 flex-col gap-2 rounded-b-xl px-2.5 pb-2 transition-colors duration-200",
+          isOver && "bg-brand-soft/50 ring-1 ring-primary/25 ring-inset",
         )}
       >
         <SortableContext items={cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
@@ -441,7 +429,7 @@ function SortableCard({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "group relative rounded-lg border border-border bg-card shadow-xs transition-colors hover:border-input",
+        "group relative rounded-lg border border-border bg-card shadow-xs transition-[border-color,box-shadow] duration-200 hover:border-input hover:shadow-sm",
         isDragging && "z-10 opacity-40",
       )}
     >
@@ -498,7 +486,7 @@ function CardBody({
           {card.title}
         </button>
         {preview ? (
-          <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-foreground/75">{preview}</p>
+          <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-muted-foreground">{preview}</p>
         ) : null}
         {milestoneName || card.tags.length > 0 ? (
           <div className="mt-2 flex flex-wrap items-center gap-1">
@@ -511,7 +499,7 @@ function CardBody({
             {card.tags.slice(0, 2).map((tag) => (
               <span
                 key={tag}
-                className="rounded-md bg-muted px-1.5 py-0.5 text-[10.5px] font-medium leading-4 text-foreground/75"
+                className="rounded-md bg-muted px-1.5 py-0.5 text-[10.5px] font-medium leading-4 text-muted-foreground"
               >
                 #{tag}
               </span>
@@ -569,7 +557,7 @@ function AddCardForm({
   };
 
   return (
-    <form onSubmit={onSubmit} className="rounded-xl border border-border bg-card p-2 shadow-sm">
+    <form onSubmit={onSubmit} className="dp-pop-in rounded-xl border border-border bg-card p-2 shadow-sm">
       <textarea
         autoFocus
         rows={2}
@@ -581,9 +569,8 @@ function AddCardForm({
         maxLength={160}
         className="w-full resize-none bg-transparent px-0.5 text-[13.5px] leading-snug text-foreground outline-none placeholder:text-muted-foreground"
       />
-      <div className="mt-1.5 flex items-center justify-between gap-1.5">
-        <span className="hidden pl-0.5 text-[10.5px] text-muted-foreground sm:block">Enter adds · Esc closes</span>
-        <div className="ml-auto flex items-center gap-1.5">
+      <div className="mt-1.5 flex items-center justify-end gap-1.5">
+        <div className="flex items-center gap-1.5">
           <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onClose}>
             Cancel
           </Button>

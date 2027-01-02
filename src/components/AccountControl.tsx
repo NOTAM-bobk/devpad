@@ -73,8 +73,7 @@ function SignOutDialog({
         <DialogHeader>
           <DialogTitle>Sign out of @{username}?</DialogTitle>
           <DialogDescription>
-            DevPad syncs any waiting changes first, then removes this device&apos;s offline copy and cached files. Your
-            workspace stays in your account.
+            Waiting changes sync first. Your workspace stays in your account.
           </DialogDescription>
         </DialogHeader>
         {error ? (
@@ -102,7 +101,7 @@ function SignOutDialog({
 function UserAvatar({ username, className }: { username: string; className?: string }) {
   return (
     <Avatar className={className}>
-      <AvatarFallback className="bg-muted font-display text-xs font-semibold text-foreground/75 uppercase">
+      <AvatarFallback className="bg-muted font-display text-xs font-semibold text-muted-foreground uppercase">
         {username.slice(0, 1) || "?"}
       </AvatarFallback>
     </Avatar>
@@ -117,14 +116,11 @@ export function SidebarAccount() {
   const { username } = session.user;
   return (
     <>
-      <div className="flex items-center gap-2 px-2 py-1.5">
+      <div className="flex items-center gap-2.5 px-2 py-1.5">
         <UserAvatar username={username} className="size-7" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[12.5px] leading-tight font-medium text-foreground" title={`@${username}`}>
-            {username}
-          </p>
-          <p className="mt-0.5 text-[10.5px] leading-tight text-muted-foreground">Signed in</p>
-        </div>
+        <p className="min-w-0 flex-1 truncate text-[13px] leading-tight font-medium text-foreground" title={`@${username}`}>
+          {username}
+        </p>
         <Button
           variant="ghost"
           size="iconSm"
@@ -151,10 +147,7 @@ export function AccountRow() {
     <>
       <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/50 px-3 py-2.5">
         <UserAvatar username={username} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] leading-tight font-medium text-foreground">@{username}</p>
-          <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">Signed in on this device</p>
-        </div>
+        <p className="min-w-0 flex-1 truncate text-[13px] leading-tight font-medium text-foreground">@{username}</p>
         <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
           <LogOut aria-hidden="true" />
           Sign out

@@ -3,7 +3,6 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
-  ChevronRight,
   ListChecks,
   MoreHorizontal,
   Pencil,
@@ -25,7 +24,6 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { EmptyState } from "../../components/ui/empty-state";
 import { Progress } from "../../components/ui/progress";
-import { SimpleTooltip } from "../../components/ui/tooltip";
 import {
   useCreateChecklist,
   useCreateChecklistItem,
@@ -53,8 +51,6 @@ function treeStats(nodes: ChecklistItemNode[]): TreeStats {
   );
 }
 
-const iconButton = "size-6 text-muted-foreground hover:bg-muted hover:text-foreground";
-
 export function ChecklistsTab() {
   const ws = useProjectWorkspace();
   const projectId = ws.project.id;
@@ -79,19 +75,15 @@ export function ChecklistsTab() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-foreground/75">
-          {ws.checklists.length === 0 ? (
-            "No checklists yet"
-          ) : (
-            <>
-              <span className="font-medium text-foreground">
-                {totals.done} of {totals.total}
-              </span>{" "}
-              tasks done across {ws.checklists.length} {ws.checklists.length === 1 ? "checklist" : "checklists"}
-            </>
-          )}
-        </p>
-        <Button variant="primary" onClick={() => setCreateOpen(true)}>
+        {ws.checklists.length > 0 ? (
+          <p className="text-[13px] text-muted-foreground">
+            <span className="font-medium text-foreground tabular-nums">
+              {totals.done} of {totals.total}
+            </span>{" "}
+            tasks done · {ws.checklists.length} {ws.checklists.length === 1 ? "checklist" : "checklists"}
+          </p>
+        ) : null}
+        <Button variant="primary" className="ml-auto" onClick={() => setCreateOpen(true)}>
           <Plus aria-hidden="true" />
           New checklist
         </Button>
@@ -102,7 +94,7 @@ export function ChecklistsTab() {
           <EmptyState
             icon={ListChecks}
             title="Break the work into small steps"
-            description="Use checklists for launch steps, QA passes, or setup tasks. Nest items one level deep, reorder them, and watch the count update as you tick things off."
+            description="Launch steps, QA passes, and setup tasks. Nest items and reorder them."
             action={
               <Button variant="primary" onClick={() => setCreateOpen(true)}>
                 <Plus aria-hidden="true" />
@@ -112,7 +104,7 @@ export function ChecklistsTab() {
           />
         </div>
       ) : (
-        <div className="mt-5 grid items-start gap-5 xl:grid-cols-2">
+        <div className="dp-stagger mt-5 grid items-start gap-5 xl:grid-cols-2">
           {ws.checklists.map((checklist) => {
             const stats = treeStats(checklist.items);
             const percent = stats.total === 0 ? 0 : Math.round((stats.done / stats.total) * 100);
@@ -120,7 +112,7 @@ export function ChecklistsTab() {
               <section
                 key={checklist.id}
                 aria-label={checklist.title}
-                className="rounded-xl border border-border bg-card"
+                className="dp-card rounded-xl border border-border bg-card"
               >
                 <div className="flex items-start justify-between gap-2 px-4 pb-3 pt-4">
                   <div className="min-w-0">
@@ -157,9 +149,7 @@ export function ChecklistsTab() {
 
                 <div className="p-3">
                   {checklist.items.length === 0 ? (
-                    <p className="px-1.5 py-2 text-[13px] text-muted-foreground">
-                      No tasks yet. Add the first one below.
-                    </p>
+                    <p className="px-1.5 py-2 text-[13px] text-muted-foreground">No tasks yet.</p>
                   ) : (
                     <ul>
                       {checklist.items.map((item, index) => (
@@ -187,7 +177,7 @@ export function ChecklistsTab() {
         open={createOpen}
         onOpenChange={setCreateOpen}
         title="New checklist"
-        description="Group related tasks: launch steps, QA passes, or a setup routine."
+        description="Group related tasks."
         label="Checklist name"
         placeholder="Launch checklist"
         submitLabel="Add checklist"
@@ -307,7 +297,7 @@ function ItemRow({
 
   return (
     <li>
-      <div className="group flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-muted/60">
+      <div className="group flex items-start gap-2 rounded-lg px-1.5 py-1.5 transition-colors duration-150 hover:bg-muted/60">
         {canHaveChildren && hasChildren ? (
           <button
             type="button"
@@ -316,11 +306,10 @@ function ItemRow({
             aria-label={collapsed ? `Show sub-tasks for ${item.label}` : `Hide sub-tasks for ${item.label}`}
             className="mt-0.5 inline-flex size-[18px] shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {collapsed ? (
-              <ChevronRight className="size-3.5" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="size-3.5" aria-hidden="true" />
-            )}
+            <ChevronDown
+              className={cn("size-3.5 transition-transform duration-200", collapsed && "-rotate-90")}
+              aria-hidden="true"
+            />
           </button>
         ) : null}
 
@@ -331,13 +320,15 @@ function ItemRow({
           aria-label={`${item.is_done ? "Mark as not done" : "Mark as done"}: ${item.label}`}
           onClick={() => updateItem.mutate({ id: item.id, is_done: !item.is_done })}
           className={cn(
-            "mt-px inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "mt-px inline-flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-[background-color,border-color,color,scale] duration-200 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             item.is_done
               ? "border-primary bg-primary text-primary-foreground"
               : "border-input bg-card hover:border-ring",
           )}
         >
-          {item.is_done ? <Check className="size-3" strokeWidth={3} aria-hidden="true" /> : null}
+          {item.is_done ? (
+            <Check key="done" className="dp-check-pop size-3" strokeWidth={3} aria-hidden="true" />
+          ) : null}
         </button>
 
         <div className="min-w-0 flex-1 pt-px">
@@ -372,58 +363,51 @@ function ItemRow({
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
-          {canHaveChildren ? (
-            <SimpleTooltip label="Add sub-task">
+        <div className="relative z-10 flex shrink-0 items-center opacity-100 transition-opacity duration-150 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
                 size="iconSm"
-                aria-label={`Add sub-task under ${item.label}`}
-                className={iconButton}
-                onClick={() => {
-                  setCollapsed(false);
-                  setAddingChild(true);
-                }}
+                aria-label={`Actions for ${item.label}`}
+                className="size-7 text-muted-foreground"
               >
-                <Plus aria-hidden="true" />
+                <MoreHorizontal aria-hidden="true" />
               </Button>
-            </SimpleTooltip>
-          ) : null}
-          <SimpleTooltip label="Move up">
-            <Button
-              variant="ghost"
-              size="iconSm"
-              aria-label="Move task up"
-              className={iconButton}
-              disabled={isFirst}
-              onClick={() => moveItem.mutate({ id: item.id, direction: "up" })}
-            >
-              <ArrowUp aria-hidden="true" />
-            </Button>
-          </SimpleTooltip>
-          <SimpleTooltip label="Move down">
-            <Button
-              variant="ghost"
-              size="iconSm"
-              aria-label="Move task down"
-              className={iconButton}
-              disabled={isLast}
-              onClick={() => moveItem.mutate({ id: item.id, direction: "down" })}
-            >
-              <ArrowDown aria-hidden="true" />
-            </Button>
-          </SimpleTooltip>
-          <SimpleTooltip label="Delete task">
-            <Button
-              variant="ghost"
-              size="iconSm"
-              aria-label={`Delete ${item.label}`}
-              className={cn(iconButton, "hover:bg-destructive/10 hover:text-destructive")}
-              onClick={() => onRequestDelete(item)}
-            >
-              <Trash2 aria-hidden="true" />
-            </Button>
-          </SimpleTooltip>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {canHaveChildren ? (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setCollapsed(false);
+                    setAddingChild(true);
+                  }}
+                >
+                  <Plus aria-hidden="true" />
+                  Add sub-task
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem
+                disabled={isFirst}
+                onSelect={() => moveItem.mutate({ id: item.id, direction: "up" })}
+              >
+                <ArrowUp aria-hidden="true" />
+                Move up
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={isLast}
+                onSelect={() => moveItem.mutate({ id: item.id, direction: "down" })}
+              >
+                <ArrowDown aria-hidden="true" />
+                Move down
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="danger" onSelect={() => onRequestDelete(item)}>
+                <Trash2 aria-hidden="true" />
+                Delete task
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -478,7 +462,7 @@ function AddTaskComposer({ checklistId, projectId }: { checklistId: string; proj
       <input
         value={label}
         onChange={(event) => setLabel(event.target.value)}
-        placeholder="Add a task and press Enter"
+        placeholder="Add a task"
         aria-label="Add a task"
         maxLength={200}
         className="h-9 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
@@ -531,7 +515,7 @@ function ChildComposer({
             onClose();
           }
         }}
-        placeholder="Sub-task, press Enter to add"
+        placeholder="Add a sub-task"
         aria-label="New sub-task"
         maxLength={200}
         className="w-full rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/25"

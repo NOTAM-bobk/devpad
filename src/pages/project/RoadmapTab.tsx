@@ -81,23 +81,21 @@ export function RoadmapTab() {
             { value: "timeline", label: "Timeline", icon: CalendarRange },
           ]}
         />
-        <span className="hidden text-xs text-muted-foreground sm:block">
-          {ws.project.counts.cards === 1 ? "1 card" : `${ws.project.counts.cards} cards`} ·{" "}
-          {ws.project.counts.milestones === 1 ? "1 milestone" : `${ws.project.counts.milestones} milestones`}
-        </span>
       </div>
 
-      {view === "board" ? (
-        <Board
-          workspace={ws}
-          onOpenCard={(card) => openCard(card.id)}
-          onRenameColumn={(column) => setRenamingColumn(column)}
-          onDeleteColumn={(column) => setDeletingColumn(column)}
-          onAddColumn={() => setAddColumnOpen(true)}
-        />
-      ) : (
-        <Timeline workspace={ws} onOpenCard={(card) => openCard(card.id)} />
-      )}
+      <div key={view} className="animate-[dp-fade-in_220ms_ease-out]">
+        {view === "board" ? (
+          <Board
+            workspace={ws}
+            onOpenCard={(card) => openCard(card.id)}
+            onRenameColumn={(column) => setRenamingColumn(column)}
+            onDeleteColumn={(column) => setDeletingColumn(column)}
+            onAddColumn={() => setAddColumnOpen(true)}
+          />
+        ) : (
+          <Timeline workspace={ws} onOpenCard={(card) => openCard(card.id)} />
+        )}
+      </div>
 
       <CardDialog
         open={Boolean(activeCard)}
@@ -112,7 +110,7 @@ export function RoadmapTab() {
         open={addColumnOpen}
         onOpenChange={setAddColumnOpen}
         title="Add a column"
-        description="Columns are the stages of your board. Move them left or right from the column menu."
+        description="Columns are the stages of your board."
         label="Column name"
         placeholder="Blocked"
         submitLabel="Add column"

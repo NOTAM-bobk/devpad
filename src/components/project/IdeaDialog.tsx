@@ -140,9 +140,7 @@ export function IdeaDialog({ open, onOpenChange, workspace, idea }: IdeaDialogPr
           <DialogHeader>
             <DialogTitle>{editing ? "Edit feature idea" : "New feature idea"}</DialogTitle>
             <DialogDescription>
-              {editing
-                ? "Refine the scope, priority, and effort. When it is ready, promote it to the board."
-                : "Capture what could be next. Rate how badly you want it and how big the job is."}
+              {editing ? "Refine scope, priority, and effort." : "Capture what could be next."}
             </DialogDescription>
           </DialogHeader>
 
@@ -152,7 +150,7 @@ export function IdeaDialog({ open, onOpenChange, workspace, idea }: IdeaDialogPr
                 <SquareKanban className="mt-0.5 size-4 shrink-0 text-info" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-foreground">On the board</p>
-                  <p className="truncate text-xs text-foreground/75">
+                  <p className="truncate text-xs text-muted-foreground">
                     {linkedCard ? (
                       <>
                         “{linkedCard.title}” in {linkedColumn?.name ?? "a column"}
@@ -220,7 +218,7 @@ export function IdeaDialog({ open, onOpenChange, workspace, idea }: IdeaDialogPr
 
               {promoted ? (
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-[13px] font-medium text-foreground/75">Status</span>
+                  <span className="text-[13px] font-medium text-foreground">Status</span>
                   <div className="flex h-9 items-center">
                     <span className="inline-flex items-center gap-1.5 rounded-md bg-info-soft px-2.5 py-1 text-xs font-medium text-info">
                       {IDEA_STATUS_LABELS.promoted}
@@ -245,7 +243,7 @@ export function IdeaDialog({ open, onOpenChange, workspace, idea }: IdeaDialogPr
               )}
             </div>
 
-            <Field label="Notes" htmlFor="idea-description" hint="Markdown works here: headings, lists, checkboxes, code, and links.">
+            <Field label="Notes" htmlFor="idea-description" hint="Markdown supported">
               <Textarea
                 id="idea-description"
                 rows={7}
@@ -298,7 +296,7 @@ export function IdeaDialog({ open, onOpenChange, workspace, idea }: IdeaDialogPr
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={`Delete “${idea?.title ?? "this idea"}”?`}
-        description="This removes the idea from your list. If it is already on the board, the card stays there. This cannot be undone."
+        description="This removes the idea. A linked board card stays. This cannot be undone."
         confirmLabel="Delete idea"
         onConfirm={async () => {
           if (!idea) return;

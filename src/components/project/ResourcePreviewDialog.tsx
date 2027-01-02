@@ -85,7 +85,7 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
   };
 
   const retryBlock = (
-    <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-input text-sm text-foreground/75">
+    <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-input text-sm text-muted-foreground">
       <p>Could not load the preview.</p>
       <Button variant="secondary" size="sm" onClick={retry}>
         Try again
@@ -112,7 +112,7 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
             <div className="mt-4">
               {isImage ? (
                 media.loading ? (
-                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 text-sm text-foreground/75">
+                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 text-sm text-muted-foreground">
                     <Spinner />
                     Loading preview…
                   </div>
@@ -129,7 +129,7 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
                 )
               ) : isPdf ? (
                 media.loading ? (
-                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 text-sm text-foreground/75">
+                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 text-sm text-muted-foreground">
                     <Spinner />
                     Loading preview…
                   </div>
@@ -144,12 +144,12 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
                 )
               ) : isText ? (
                 textState === "loading" ? (
-                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 text-sm text-foreground/75">
+                  <div className="flex h-48 items-center justify-center gap-2 rounded-xl border border-border bg-muted/40 text-sm text-muted-foreground">
                     <Spinner />
                     Loading preview…
                   </div>
                 ) : textState === "error" ? (
-                  <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-input text-sm text-foreground/75">
+                  <div className="flex h-48 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-input text-sm text-muted-foreground">
                     <p>Could not load the preview.</p>
                     <Button variant="secondary" size="sm" onClick={retry}>
                       Try again
@@ -175,7 +175,7 @@ export function ResourcePreviewDialog({ resource, onOpenChange }: ResourcePrevie
                   </div>
                 )
               ) : (
-                <div className="rounded-xl border border-dashed border-input p-6 text-center text-sm text-foreground/75">
+                <div className="rounded-xl border border-dashed border-input p-6 text-center text-sm text-muted-foreground">
                   No preview for this file type. Download it to take a look.
                 </div>
               )}

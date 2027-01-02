@@ -4,6 +4,7 @@ import {
   Lightbulb,
   ListChecks,
   MessageSquareCode,
+  MoreHorizontal,
   Pencil,
   SquareKanban,
   Trash2,
@@ -20,9 +21,15 @@ import { Skeleton } from "../components/ui/skeleton";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
 import { EmptyState } from "../components/ui/empty-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
-import { SimpleTooltip } from "../components/ui/tooltip";
 import { useDocumentTitle } from "../hooks/use-debounced-value";
 import { useConvertInboxItem, useDeleteInboxItem } from "../lib/mutations";
 import { useGlobalInbox, useProjects } from "../lib/queries";
@@ -34,43 +41,14 @@ type ConvertType = "idea" | "prompt" | "card" | "checklist";
 const TYPE_OPTIONS: Array<{
   value: ConvertType;
   label: string;
-  description: string;
   icon: LucideIcon;
   tab: string;
   toast: string;
 }> = [
-  {
-    value: "idea",
-    label: "Feature idea",
-    description: "Priority, effort, and Markdown notes",
-    icon: Lightbulb,
-    tab: "ideas",
-    toast: "feature idea",
-  },
-  {
-    value: "prompt",
-    label: "Prompt",
-    description: "Saved in the project prompt library",
-    icon: MessageSquareCode,
-    tab: "prompts",
-    toast: "prompt",
-  },
-  {
-    value: "card",
-    label: "Board card",
-    description: "Lands in Backlog on the Kanban board",
-    icon: SquareKanban,
-    tab: "roadmap",
-    toast: "board card",
-  },
-  {
-    value: "checklist",
-    label: "Checklist item",
-    description: "Added to the project's first checklist",
-    icon: ListChecks,
-    tab: "checklists",
-    toast: "checklist task",
-  },
+  { value: "idea", label: "Feature idea", icon: Lightbulb, tab: "ideas", toast: "feature idea" },
+  { value: "prompt", label: "Prompt", icon: MessageSquareCode, tab: "prompts", toast: "prompt" },
+  { value: "card", label: "Board card", icon: SquareKanban, tab: "roadmap", toast: "board card" },
+  { value: "checklist", label: "Checklist task", icon: ListChecks, tab: "checklists", toast: "checklist task" },
 ];
 
 export function GlobalInboxPage() {
@@ -86,15 +64,12 @@ export function GlobalInboxPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="font-display text-[32px] font-semibold leading-tight tracking-[-0.03em] text-foreground sm:text-[36px]">
+      <h1 className="font-display text-[32px] leading-tight font-semibold tracking-[-0.03em] text-foreground sm:text-[36px]">
         Inbox
       </h1>
-      <p className="mt-1.5 max-w-xl text-[15px] leading-relaxed text-foreground/75">
-        A landing strip for raw thoughts. Capture first, then send each one to a project when you are ready.
-      </p>
 
-      <div className="mt-6">
-        <InboxComposer projectId={null} placeholder="Capture a thought, link, or prompt…" hint="Goes to the global inbox. Send it to a project when you are ready." />
+      <div className="mt-5">
+        <InboxComposer projectId={null} placeholder="Capture a thought, link, or prompt…" />
       </div>
 
       {isLoading ? (
@@ -122,19 +97,15 @@ export function GlobalInboxPage() {
             compact
             icon={Inbox}
             title="Inbox zero"
-            description="Nothing is waiting here. Press Ctrl/⌘ + K from any page to capture a thought before it slips away."
+            description="Nothing waiting. Press Ctrl/⌘ + K anywhere to capture a thought."
           />
         </div>
       ) : (
-        <section className="mt-7" aria-label="Unsorted captures">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[13px] font-medium text-foreground/75">Unsorted</h2>
-            <span className="font-mono text-xs text-muted-foreground">{list.length}</span>
-          </div>
-          <ul className="space-y-3">
+        <section className="mt-6" aria-label="Unsorted captures">
+          <ul className="dp-stagger space-y-3">
             {list.map((item) => (
               <li key={item.id}>
-                <Card className="gap-0 px-4 py-4 shadow-none transition-colors hover:border-input">
+                <Card className="dp-card gap-0 px-4 py-4 shadow-none">
                 <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground">{item.content}</p>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
                   <div className="flex items-center gap-2">
@@ -146,22 +117,29 @@ export function GlobalInboxPage() {
                       <FolderInput aria-hidden="true" />
                       Send to project
                     </Button>
-                    <SimpleTooltip label="Edit note">
-                      <Button variant="ghost" size="iconSm" aria-label="Edit note" onClick={() => setEditing(item)}>
-                        <Pencil aria-hidden="true" />
-                      </Button>
-                    </SimpleTooltip>
-                    <SimpleTooltip label="Delete note">
-                      <Button
-                        variant="ghost"
-                        size="iconSm"
-                        aria-label="Delete note"
-                        className="hover:text-destructive"
-                        onClick={() => deleteItem.mutate(item.id)}
-                      >
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                    </SimpleTooltip>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="iconSm"
+                          aria-label="Note actions"
+                          className="size-7 text-muted-foreground"
+                        >
+                          <MoreHorizontal aria-hidden="true" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => setEditing(item)}>
+                          <Pencil aria-hidden="true" />
+                          Edit note
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem variant="danger" onSelect={() => deleteItem.mutate(item.id)}>
+                          <Trash2 aria-hidden="true" />
+                          Delete note
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </div>
                 </Card>
@@ -248,20 +226,18 @@ function ConvertGlobalDialog({
       <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Send to a project</DialogTitle>
-          <DialogDescription>
-            Pick the project and what this note should become. The note leaves the global inbox.
-          </DialogDescription>
+          <DialogDescription>The note moves out of the global inbox.</DialogDescription>
         </DialogHeader>
 
         {item ? (
-          <blockquote className="mt-4 line-clamp-3 rounded-lg border border-border bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed text-foreground/75">
+          <blockquote className="mt-4 line-clamp-3 rounded-lg border border-border bg-muted/60 px-3.5 py-2.5 text-sm leading-relaxed text-muted-foreground">
             {item.content}
           </blockquote>
         ) : null}
 
         {candidates.length === 0 && projects.length === 0 ? (
           <div className="mt-5 rounded-xl border border-dashed border-input px-4 py-6 text-center">
-            <p className="text-sm text-foreground/75">Create a project first. Captures need a workspace to land in.</p>
+            <p className="text-sm text-muted-foreground">Create a project first.</p>
             <Button variant="primary" className="mt-3" onClick={onOpenProjectPicker}>
               New project
             </Button>
@@ -270,7 +246,7 @@ function ConvertGlobalDialog({
           <>
             <div className="mt-5 space-y-4">
               <div className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium text-foreground/75">Project</span>
+                <span className="text-[13px] font-medium text-foreground">Project</span>
                 <Select value={projectId} onValueChange={setProjectId}>
                   <SelectTrigger aria-label="Project">
                     <SelectValue placeholder="Choose a project" />
@@ -287,8 +263,8 @@ function ConvertGlobalDialog({
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium text-foreground/75">Convert to</span>
-                <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Convert to">
+                <span className="text-[13px] font-medium text-foreground">Convert to</span>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Convert to">
                   {TYPE_OPTIONS.map((option) => {
                     const active = option.value === type;
                     const Icon = option.icon;
@@ -300,20 +276,17 @@ function ConvertGlobalDialog({
                         aria-checked={active}
                         onClick={() => setType(option.value)}
                         className={cn(
-                          "flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-[border-color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           active
                             ? "border-primary bg-brand-soft"
                             : "border-border bg-card hover:border-input hover:bg-muted/60",
                         )}
                       >
                         <Icon
-                          className={cn("mt-0.5 size-4 shrink-0", active ? "text-brand-strong" : "text-muted-foreground")}
+                          className={cn("size-4 shrink-0", active ? "text-brand-strong" : "text-muted-foreground")}
                           aria-hidden="true"
                         />
-                        <span className="min-w-0">
-                          <span className="block text-sm font-medium text-foreground">{option.label}</span>
-                          <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{option.description}</span>
-                        </span>
+                        <span className="min-w-0 truncate text-sm font-medium text-foreground">{option.label}</span>
                       </button>
                     );
                   })}
